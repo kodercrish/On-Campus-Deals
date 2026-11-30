@@ -1,0 +1,941 @@
+\documentclass[11pt,a4paper]{article}
+
+% ---------------------------------------------------------------- packages
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds,shapes.geometric,calc}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{float}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+
+% ---------------------------------------------------------------- styling
+\definecolor{navy}{HTML}{1E3A8A}
+\definecolor{appfill}{HTML}{DBEAFE}
+\definecolor{svcfill}{HTML}{E0E7FF}
+\definecolor{dbfill}{HTML}{DCFCE7}
+\definecolor{extfill}{HTML}{FEF3C7}
+\definecolor{plugfill}{HTML}{FCE7F3}
+\definecolor{greyfill}{HTML}{F3F4F6}
+
+\titleformat{\section}{\Large\bfseries\color{navy}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\large\bfseries\color{navy!80!black}}{\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries}{\thesubsubsection}{0.6em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small OnCampus Deals}
+\fancyhead[R]{\small Software Application Architecture}
+\fancyfoot[C]{\small \thepage}
+
+\setlist{itemsep=2pt,topsep=4pt}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+\renewcommand{\arraystretch}{1.25}
+
+\newtcolorbox{decision}[1]{colback=navy!4,colframe=navy,fonttitle=\bfseries,title={#1},boxrule=0.6pt,arc=2pt}
+
+\lstset{basicstyle=\ttfamily\small,frame=single,framerule=0.4pt,rulecolor=\color{gray},
+  backgroundcolor=\color{greyfill},columns=fullflexible,keepspaces=true,
+  keywordstyle=\bfseries\color{navy},morekeywords={interface,record,boolean,String,throws,class,implements,return,new,switch,case,default}}
+
+\tikzset{
+  box/.style={draw=navy!70,rounded corners=3pt,fill=#1,align=center,font=\small,
+              minimum height=0.9cm,inner sep=4pt},
+  box/.default=appfill,
+  db/.style={cylinder,shape border rotate=90,aspect=0.18,draw=green!40!black,fill=dbfill,
+             align=center,font=\small,minimum width=2.2cm,minimum height=1.1cm},
+  arr/.style={-{Stealth[length=2.2mm]},thick,draw=black!70},
+  darr/.style={{Stealth[length=2.2mm]}-{Stealth[length=2.2mm]},thick,draw=black!70},
+  dashedarr/.style={-{Stealth[length=2.2mm]},thick,dashed,draw=black!60},
+  lbl/.style={font=\scriptsize,fill=white,inner sep=1.5pt},
+  group/.style={draw=gray,dashed,rounded corners=5pt,inner sep=8pt},
+  layer/.style={draw=navy!70,fill=#1,minimum width=11cm,minimum height=0.95cm,align=center,font=\small},
+}
+
+\title{\color{navy}\textbf{OnCampus Deals}\\[4pt]\large Software Application Architecture and Data Management (v1)}
+\author{SPE Course Project}
+\date{November 2026}
+
+% ================================================================ document
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+
+\tableofcontents
+\newpage
+
+% ---------------------------------------------------------------------------
+\section{Introduction}
+
+\textbf{OnCampus Deals} is a marketplace where students of one campus buy and sell items with each
+other: they list items with photos and a video, browse and search other students' listings, and chat
+live with the seller. This document describes, for each independently built, deployed and scaled
+software application of the system:
+
+\begin{enumerate}
+  \item the recommended \textbf{architecture style}, with diagrams, explanation and justification;
+  \item the \textbf{relevant details} that follow from that style; and
+  \item the \textbf{data management strategy} (local or shared database, relational or NoSQL).
+\end{enumerate}
+
+The functional features (F01--F16) and functional modules (M01--M08) referred to here are defined in
+the accompanying tables in the \texttt{architecture details} folder. Table~\ref{tab:apps} lists the
+five applications.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}l l X l@{}}
+\toprule
+\textbf{ID} & \textbf{Application} & \textbf{Functional modules} & \textbf{Architecture style} \\
+\midrule
+A01 & Web Frontend        & UI for F01--F16                                  & Layered, component-based SPA \\
+A02 & API Gateway         & Routing, JWT verification (part of M03)          & Pipes and Filters \\
+A03 & Auth Service        & M01 Authentication, M02 User Management          & Microkernel (plug-in) + Layered \\
+A04 & Marketplace Service & M04 Listing, M05 Media, M06 Browse \& Search     & Layered (modular) \\
+A05 & Chat Service        & M07 Chat Management, M08 Real-time Messaging     & Event-Driven + Layered \\
+\bottomrule
+\end{tabularx}
+\caption{Software applications of OnCampus Deals and their architecture styles.}
+\label{tab:apps}
+\end{table}
+
+\paragraph{Technology note.} The concrete programming languages and frameworks are not fixed yet.
+Where a technology is named (PostgreSQL, MinIO, Redis, Nginx), it is the recommended choice for that
+role; framework names are given only as examples.
+
+% ---------------------------------------------------------------------------
+\section{System-Level Architecture}
+
+\subsection{Style: Microservice Architecture (MSA) with an API Gateway}
+
+At the system level, OnCampus Deals follows a \textbf{microservice architecture}. Each application
+is a separate deployable unit (its own container image and Kubernetes Deployment) that owns its own
+data and talks to others only through well-defined network interfaces. A single \textbf{API Gateway}
+is the only entry point from outside the cluster.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=1.2cm]
+  \node[box=extfill,minimum width=3.2cm] (browser) at (0,0) {Student's Browser};
+  \node[box,minimum width=3.6cm] (fe) at (-5.2,-1.5) {\textbf{A01} Web Frontend\\(static SPA, Nginx)};
+  \node[box,minimum width=4.2cm] (gw) at (0,-3.0) {\textbf{A02} API Gateway};
+
+  \node[box=svcfill,minimum width=3.4cm] (auth) at (-5.5,-5.6) {\textbf{A03} Auth Service};
+  \node[box=svcfill,minimum width=3.4cm] (mkt)  at (0,-5.6)    {\textbf{A04} Marketplace\\Service};
+  \node[box=svcfill,minimum width=3.4cm] (chat) at (5.5,-5.6)  {\textbf{A05} Chat Service};
+
+  \node[db] (authdb) at (-5.5,-9.0) {auth\_db\\(PostgreSQL)};
+  \node[db] (mktdb)  at (-1.3,-9.0) {marketplace\_db\\(PostgreSQL)};
+  \node[db,draw=orange!60!black,fill=extfill] (minio) at (1.3,-9.0) {MinIO\\(media files)};
+  \node[db] (chatdb) at (4.3,-9.0) {chat\_db\\(PostgreSQL)};
+  \node[db,draw=red!50!black,fill=red!10] (redis) at (6.7,-9.0) {Redis\\(pub/sub)};
+
+  \draw[arr] (browser) -- node[lbl,above,sloped]{loads app} (fe);
+  \draw[darr] (browser) -- node[lbl,right]{HTTPS REST + WebSocket} (gw);
+  \draw[arr] (gw.south) -- node[lbl,above,sloped]{/api/auth} (auth.north);
+  \draw[arr] (gw) -- node[lbl,right,pos=0.72]{/api/listings, /api/media} (mkt);
+  \draw[arr] (gw.south) -- node[lbl,above,sloped,pos=0.6]{/api/chats, /ws/chat} (chat.north);
+
+  \draw[dashedarr] (mkt.west) -- node[lbl,above]{names} (auth.east);
+  \draw[dashedarr] (chat.west) -- node[lbl,above]{listing status} (mkt.east);
+  \draw[dashedarr] (chat.south east) .. controls (6.4,-7.3) and (-6.4,-7.3) .. node[lbl,pos=0.5]{participant names} (auth.south west);
+
+  \draw[arr] (auth) -- (authdb);
+  \draw[arr] (mkt) -- (mktdb);
+  \draw[arr] (mkt) -- (minio);
+  \draw[arr] (chat) -- (chatdb);
+  \draw[arr] (chat) -- (redis);
+
+  \begin{scope}[on background layer]
+    \node[group,fit=(gw)(auth)(mkt)(chat)(authdb)(redis),label={[font=\small\bfseries,text=gray]below:Kubernetes cluster (private network)}] {};
+  \end{scope}
+\end{tikzpicture}
+\caption{System overview. Solid arrows: client traffic and data access. Dashed arrows: internal service-to-service REST calls.}
+\label{fig:system}
+\end{figure}
+
+\subsection{Justification}
+
+\begin{itemize}
+  \item \textbf{Independent scaling.} The services have very different load profiles: browsing is
+        read-heavy (A04), uploads are bandwidth-heavy (A04), and chat holds thousands of long-lived
+        WebSocket connections (A05). Each can be given its own replica count and resources.
+  \item \textbf{Independent deployment.} A bug fix in listings redeploys only A04; live chats in A05
+        are not disconnected.
+  \item \textbf{Pluggable authentication stays isolated.} Sign-in uses the institute's Microsoft
+        accounts through a replaceable adapter. Adding another provider (for example Google) or
+        changing the Microsoft settings only changes A03. No other application is rebuilt.
+  \item \textbf{Fits the DevOps goals of the course.} One CI/CD pipeline, Docker image and Kubernetes
+        manifest per application makes building, testing, rolling updates and autoscaling directly
+        demonstrable.
+  \item \textbf{Right-sized.} Listing, Media and Browse are combined into one service because they
+        share data and the same request/response behaviour; only Chat, whose behaviour is
+        fundamentally different, is split out. This keeps the number of services (three backend
+        services plus gateway and frontend) manageable for a student team.
+\end{itemize}
+
+\subsection{Communication Between Applications}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}l l l X@{}}
+\toprule
+\textbf{From} & \textbf{To} & \textbf{Mechanism} & \textbf{Purpose} \\
+\midrule
+Browser & A01 & HTTPS (static files) & Load the single-page application \\
+Browser & A02 & HTTPS REST + WebSocket & All API calls and live chat \\
+A02 & A03 / A04 / A05 & HTTP (internal) & Routed requests with \texttt{X-User-Id}, \texttt{X-User-Role} headers \\
+A02 & A03 & HTTP (internal) & Fetch the JWT verification public key (cached) \\
+A04 & A03 & HTTP (internal) & Batch lookup of seller display names \\
+A05 & A04 & HTTP (internal) & Listing owner, title and status \\
+A05 & A03 & HTTP (internal) & Batch lookup of participant display names \\
+A05 & A05 & Redis pub/sub & Deliver messages between Chat Service replicas \\
+\bottomrule
+\end{tabularx}
+\caption{Inter-application communication.}
+\end{table}
+
+Internal endpoints are exposed under an \texttt{/internal/...} path, are reachable only inside the
+cluster and are never routed by the gateway.
+
+\subsection{System-Wide Data Management Principle: Database per Service}
+
+\begin{decision}{Decision: each service owns a local (private) database; no shared database}
+Every backend service has its \textbf{own} database (or at minimum its own schema and credentials)
+that no other service can read or write. Data owned by another service is obtained only through
+that service's API. Cross-service references (for example \texttt{owner\_id} in a listing or
+\texttt{listing\_id} in a chat) are stored as plain identifiers \textbf{without} database foreign keys.
+\end{decision}
+
+\textbf{Why not a shared database?} A shared database couples all services to the same schema: a
+column change in one service can break another, all services must be deployed together, and the
+database becomes a single scaling bottleneck. That would remove the main benefits of choosing
+microservices. For v1, the three databases may run as three logical databases on one PostgreSQL
+server to save resources, while still being strictly separated by credentials; they can be moved to
+separate servers later without code changes.
+
+% ---------------------------------------------------------------------------
+\section{A01 -- Web Frontend}
+
+\subsection{Recommended Style: Layered, Component-Based Single-Page Application}
+
+The frontend is a single-page application (for example React) structured in three layers. Each layer
+only calls the layer directly below it.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+  \node[layer=appfill] (l1) at (0,0)     {\textbf{Presentation layer} -- pages and UI components\\
+     \footnotesize Sign-in, Browse, Listing Details, Create/Edit Listing, My Listings, My Chats, Chat Window};
+  \node[layer=svcfill] (l2) at (0,-1.5)  {\textbf{State layer} -- application state and hooks\\
+     \footnotesize current user and token, auth config, listings cache, open chats and unread messages};
+  \node[layer=dbfill]  (l3) at (0,-3.0)  {\textbf{Service layer} -- API clients\\
+     \footnotesize REST client (adds the JWT to every request), WebSocket client (connect, send, reconnect)};
+  \node[box=extfill,minimum width=4cm] (gw) at (0,-4.7) {A02 API Gateway};
+  \draw[arr] (l1) -- (l2);
+  \draw[arr] (l2) -- (l3);
+  \draw[darr] (l3) -- node[lbl,right]{HTTPS / WSS} (gw);
+\end{tikzpicture}
+\caption{Layered structure of the Web Frontend.}
+\end{figure}
+
+\subsection{Justification}
+\begin{itemize}
+  \item \textbf{Separation of concerns.} UI components never call the network directly, so the API
+        (or the gateway URL) can change without touching pages.
+  \item \textbf{Provider independence.} The frontend never handles passwords. The service layer asks
+        the backend which sign-in provider is active (\texttt{GET /api/auth/config}) and the
+        presentation layer shows a button with the provider's label (``Sign in with Microsoft'' in
+        v1). If another provider is added later, the frontend code does not change.
+  \item \textbf{Testability.} Components can be tested with a mocked service layer.
+  \item \textbf{Simple deployment.} The build output is static files, served by Nginx in a small
+        container, scaled independently and cacheable.
+\end{itemize}
+
+\subsection{Relevant Details}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}l l X@{}}
+\toprule
+\textbf{Route} & \textbf{Page} & \textbf{Features} \\
+\midrule
+\texttt{/login} & Sign-in page with the ``Sign in with Microsoft'' button & F01, F02 \\
+\texttt{/} & Browse with search box and category filter & F10, F11 \\
+\texttt{/listings/:id} & Listing details, ``Chat with seller'' button & F12, F13 \\
+\texttt{/sell}, \texttt{/listings/:id/edit} & Create / edit listing with media upload & F04--F06 \\
+\texttt{/my-listings} & My Listings: edit, mark as sold, remove & F07--F09 \\
+\texttt{/chats}, \texttt{/chats/:id} & My Chats and the live chat window & F14--F16 \\
+\bottomrule
+\end{tabularx}
+\caption{Frontend routes.}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{Sign-in:} the button sends the browser to \texttt{/api/auth/login}, which redirects
+        to Microsoft. After the student signs in, the Auth Service redirects back to the app with a
+        refresh token in an HttpOnly cookie. On every app load the frontend calls
+        \texttt{POST /api/auth/refresh} (the cookie is sent automatically) to get a short-lived access
+        token. If that fails, the user is sent to \texttt{/login}. No token ever appears in a URL.
+  \item \textbf{Logout (F03)} calls the logout endpoint and discards the access token from memory.
+  \item One WebSocket connection is opened after login and shared by all chat views. On
+        disconnect it reconnects automatically and reloads the open chat's history.
+  \item Media uploads show progress and enforce the limits (5 images of 5 MB, 1 video of about
+        50 MB) on the client for fast feedback. The server enforces them again.
+  \item The gateway URL is injected at deploy time (environment configuration), not hard-coded.
+\end{itemize}
+
+\subsection{Data Management Strategy}
+
+\begin{decision}{Decision: no server-side database; temporary client-side state only}
+The frontend stores no business data permanently. All data is fetched from the backend through the
+gateway. The browser keeps only session state: the access token (in memory only), the logged-in
+user's basic profile, and short-lived caches of pages already loaded. The refresh token lives in an
+HttpOnly cookie that JavaScript cannot read, which protects it from cross-site scripting.
+\end{decision}
+
+The frontend container is therefore \textbf{stateless}: any replica can serve any user, and replicas
+can be added or removed freely. The source of truth for every entity is the owning backend service.
+
+% ---------------------------------------------------------------------------
+\section{A02 -- API Gateway}
+
+\subsection{Recommended Style: Pipes and Filters}
+
+Every incoming request passes through a fixed chain of independent \textbf{filters}; each filter
+performs one task and either passes the request on or rejects it. The last stage routes the request
+to the right service.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=0.35cm]
+  \node[box=extfill,minimum width=1.6cm] (in) {Request};
+  \node[box,right=of in,minimum width=1.6cm] (f1) {CORS};
+  \node[box,right=of f1,minimum width=1.6cm] (f2) {Rate\\limit};
+  \node[box,right=of f2,minimum width=1.6cm] (f3) {JWT\\verify};
+  \node[box,right=of f3,minimum width=1.6cm] (f4) {Identity\\headers};
+  \node[box,right=of f4,minimum width=1.6cm] (f5) {Log};
+  \node[box=svcfill,right=of f5,minimum width=1.6cm] (r) {Route};
+  \draw[arr] (in) -- (f1); \draw[arr] (f1) -- (f2); \draw[arr] (f2) -- (f3);
+  \draw[arr] (f3) -- (f4); \draw[arr] (f4) -- (f5); \draw[arr] (f5) -- (r);
+  \node[box=red!10,below=0.9cm of f3,minimum width=3.6cm] (rej) {Reject: 401 / 429};
+  \draw[dashedarr] (f2) |- (rej);
+  \draw[dashedarr] (f3) -- (rej);
+  \node[box=svcfill,above right=0.4cm and -0.3cm of r,minimum width=1.8cm] (s1) {A03};
+  \node[box=svcfill,right=0.5cm of r,minimum width=1.8cm] (s2) {A04};
+  \node[box=svcfill,below right=0.4cm and -0.3cm of r,minimum width=1.8cm] (s3) {A05};
+  \draw[arr] (r.north) |- (s1.west); \draw[arr] (r) -- (s2); \draw[arr] (r.south) |- (s3.west);
+\end{tikzpicture}
+\caption{Filter chain of the API Gateway.}
+\end{figure}
+
+\subsection{Justification}
+\begin{itemize}
+  \item \textbf{One concern per filter.} Each cross-cutting concern (CORS, rate limiting, token
+        verification, logging) is implemented and tested once, instead of in every service.
+  \item \textbf{Easy to extend.} New concerns (for example an admin-only check in a later version)
+        are added as a new filter without touching existing ones.
+  \item \textbf{Stateless and fast.} Filters keep no session data, so any number of gateway replicas
+        can run behind the Kubernetes load balancer.
+  \item Off-the-shelf gateways (for example Spring Cloud Gateway, Kong or an Nginx-based gateway)
+        are built on exactly this style.
+\end{itemize}
+
+\subsection{Relevant Details}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}l l l X@{}}
+\toprule
+\textbf{Path prefix} & \textbf{Target} & \textbf{Auth required} & \textbf{Notes} \\
+\midrule
+\texttt{/api/auth/config, /login, /callback, /refresh} & A03 & No & Public: sign-in flow and token refresh \\
+\texttt{/api/auth/**} (others) & A03 & Yes & e.g.\ \texttt{/me}, \texttt{/logout} \\
+\texttt{/api/listings/**}, \texttt{/api/categories} & A04 & Yes & Listing and browse APIs \\
+\texttt{/api/media/**} & A04 & Yes & Upload and media URLs \\
+\texttt{/api/chats/**} & A05 & Yes & Chat list and history \\
+\texttt{/ws/chat} & A05 & Yes (at handshake) & WebSocket upgrade forwarded \\
+\texttt{/internal/**} & -- & -- & Never routed (blocked) \\
+\bottomrule
+\end{tabularx}
+\caption{Gateway routing table.}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{JWT verification:} the signature is checked with the Auth Service's public key
+        (fetched once and cached; refreshed if an unknown key id appears), and the expiry time is
+        checked. On success, the gateway removes any client-supplied \texttt{X-User-*} headers and
+        adds trusted \texttt{X-User-Id} and \texttt{X-User-Role} headers.
+  \item \textbf{Rate limiting:} per user (or per IP for public endpoints), with a stricter limit on
+        the public sign-in and refresh endpoints to block abuse.
+  \item \textbf{Upload size:} the request body limit is raised only for \texttt{/api/media/**}
+        to allow videos (about 50 MB).
+  \item \textbf{Logging:} one structured (JSON) log line per request with method, path, status,
+        latency and userId, ready for the ELK stack.
+  \item It is the only application exposed outside the cluster (through the Kubernetes Ingress).
+\end{itemize}
+
+\subsection{Data Management Strategy}
+
+\begin{decision}{Decision: stateless, no database}
+The gateway owns no business data. It keeps only in-memory caches: the JWT public key and rate-limit
+counters. Losing them on restart is harmless.
+\end{decision}
+
+In v1 each gateway replica counts rate limits on its own, which is accurate enough. If exact
+cluster-wide limits are needed later, the counters can be moved to the Redis instance already used by
+the Chat Service.
+
+% ---------------------------------------------------------------------------
+\section{A03 -- Auth Service}
+
+\subsection{Recommended Style: Microkernel (Plug-in) Architecture inside a Layered Service}
+
+OnCampus Deals has \textbf{no login system of its own}: there is no signup form and no passwords are
+stored. Students sign in with their \textbf{institute Microsoft account} (Microsoft Entra ID, using the
+OpenID Connect protocol), and only accounts from the institute's Microsoft tenant are accepted. The
+first time a student signs in, their OnCampus Deals account is created automatically.
+
+The sign-in provider must still be \textbf{replaceable without changing the rest of the codebase}, so
+that another provider such as Google can be added later. This is exactly what the
+\textbf{microkernel (plug-in) architecture} provides: a stable \emph{core system} that defines a
+contract, and \emph{plug-in modules} (adapters) that implement it. Exactly one plug-in is active per
+deployment, selected by configuration; in v1 it is \texttt{MicrosoftProvider}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+  \node[layer=appfill,minimum width=12.6cm] (api) at (0,0) {\textbf{API layer} -- REST controllers: \texttt{/config}, \texttt{/login}, \texttt{/callback}, \texttt{/refresh}, \texttt{/logout}, \texttt{/me}, \texttt{/internal/users}};
+
+  \node[box=svcfill,minimum width=5.6cm,minimum height=2.6cm,align=left] (core) at (-3.3,-2.6)
+    {\textbf{Core system (microkernel)}\\[2pt]
+     \footnotesize -- Sign-in flow orchestration (state, nonce, PKCE)\\
+     \footnotesize -- Identity $\rightarrow$ userId mapping and\\
+     \footnotesize \phantom{-- }first sign-in provisioning (M02)\\
+     \footnotesize -- Token issuing, refresh and logout\\
+     \footnotesize -- Provider registry (reads \texttt{AUTH\_PROVIDER})};
+
+  \node[box=extfill,minimum width=3.6cm] (iface) at (3.6,-1.6) {\texttt{<<interface>>}\\\textbf{AuthProvider}};
+  \node[box=plugfill,minimum width=3.2cm] (ms) at (1.7,-3.9) {\textbf{MicrosoftProvider}\\\footnotesize Entra ID / OIDC\\\footnotesize (active in v1)};
+  \node[box=plugfill,minimum width=3.2cm,dashed] (gg) at (5.5,-3.9) {\textbf{GoogleProvider}\\\footnotesize OIDC\\\footnotesize (future plug-in)};
+
+  \draw[arr] (core.east |- iface) -- node[lbl,above]{uses} (iface);
+  \draw[arr,dashed] (ms) -- node[lbl,left]{implements} (iface);
+  \draw[arr,dashed] (gg) -- (iface);
+
+  \node[box=extfill,minimum width=3.4cm] (entra) at (1.7,-6.3) {Microsoft Entra ID\\\footnotesize (institute tenant)};
+  \draw[darr] (ms) -- node[lbl,right]{OIDC} (entra);
+
+  \node[layer=dbfill,minimum width=5.6cm] (repo) at (-3.3,-5.3) {\textbf{Data access layer}\\\footnotesize \texttt{users}, \texttt{auth\_identities}, \texttt{refresh\_tokens}};
+  \node[db] (db) at (-3.3,-7.2) {auth\_db (PostgreSQL)};
+
+  \draw[arr] (api.south -| core) -- (core);
+  \draw[arr] (core) -- (repo);
+  \draw[arr] (repo) -- (db);
+\end{tikzpicture}
+\caption{Auth Service: microkernel core with pluggable AuthProvider adapters. Only the Microsoft adapter exists in v1; it is the only part that talks to Microsoft.}
+\end{figure}
+
+\subsection{Justification}
+\begin{itemize}
+  \item \textbf{Meets the plug-in requirement.} Adding Google (or any other OpenID Connect provider)
+        means adding one new adapter class and changing one configuration value. The core, the
+        database schema, the tokens and every other application stay unchanged.
+  \item \textbf{Stable contract.} The core depends only on the \texttt{AuthProvider} interface. The
+        Adapter pattern hides each provider's details (endpoints, token claims, tenant or domain
+        restriction). Since Microsoft and Google both use OpenID Connect, the shared steps can live in
+        a common base class and each adapter adds only its specifics.
+  \item \textbf{No passwords to protect.} Credential checking, password resets and multi-factor
+        authentication are all handled by Microsoft. OnCampus Deals never sees a password, which
+        removes a whole class of security risks and features from the project.
+  \item \textbf{Layering inside the service} keeps HTTP handling, business rules and database access
+        separate and individually testable.
+  \item \textbf{Authentication only.} Authorization (roles, ownership) is deliberately \emph{not} in
+        the plug-ins: the core always issues the same kind of token with \texttt{userId} and
+        \texttt{role}, whichever provider verified the user.
+\end{itemize}
+
+\subsection{Relevant Details}
+
+\subsubsection*{Plug-in contract}
+\begin{lstlisting}
+interface AuthProvider {
+    String name();                  // "microsoft" (v1); "google" in future
+    String buttonLabel();           // "Sign in with Microsoft"
+    URI buildAuthorizationUrl(AuthRequest r);   // state, nonce, PKCE challenge
+    VerifiedIdentity handleCallback(CallbackParams p) throws AuthException;
+        // exchange code, validate ID token, check tenant
+}
+record VerifiedIdentity(String provider, String externalId, String email, String name) {}
+
+// Provider registry in the core (selected once at startup)
+AuthProvider active = switch (config.get("AUTH_PROVIDER")) {
+    case "microsoft" -> new MicrosoftProvider(tenantId, clientId,
+                                            clientSecret, redirectUri);
+    // case "google" -> new GoogleProvider(...);   // possible future adapter
+    default          -> throw new IllegalStateException("unknown provider");
+};
+\end{lstlisting}
+
+The listing is pseudo-code (Java-like); the actual language is chosen later.
+
+\subsubsection*{Sign-in flow}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\small]
+  \foreach \x/\n/\t in {0/fe/Browser (A01),3.3/core/A03 Core,6.6/prov/MicrosoftProvider,9.9/entra/Microsoft Entra ID,13.2/db/auth\_db} {
+    \node[box,minimum width=2.6cm] (\n) at (\x,0) {\t};
+    \draw[gray,dashed] (\x,-0.45) -- (\x,-9.4);
+  }
+  \draw[arr] (0,-1.0) -- node[lbl,above]{GET /api/auth/login} (3.3,-1.0);
+  \draw[arr] (3.3,-1.5) -- node[lbl,above]{buildAuthorizationUrl()} (6.6,-1.5);
+  \draw[dashedarr] (3.3,-2.0) -- node[lbl,above]{302 to Microsoft} (0,-2.0);
+  \draw[arr] (0,-2.6) -- node[lbl,above,pos=0.75]{student signs in with institute ID (+ MFA)} (9.9,-2.6);
+  \draw[dashedarr] (9.9,-3.2) -- node[lbl,above,pos=0.25]{302 to /api/auth/callback?code, state} (0,-3.2);
+  \draw[arr] (0,-3.8) -- node[lbl,above]{GET /callback} (3.3,-3.8);
+  \draw[arr] (3.3,-4.3) -- node[lbl,above]{handleCallback()} (6.6,-4.3);
+  \draw[arr] (6.6,-4.8) -- node[lbl,above]{exchange code} (9.9,-4.8);
+  \draw[dashedarr] (9.9,-5.3) -- node[lbl,above]{ID token} (6.6,-5.3);
+  \node[lbl,right,align=left] at (6.7,-5.85) {validate token,\\check tenant};
+  \draw[dashedarr] (6.6,-6.5) -- node[lbl,above]{VerifiedIdentity} (3.3,-6.5);
+  \draw[arr] (3.3,-7.0) -- node[lbl,above,pos=0.7]{resolve, or create user on first sign-in} (13.2,-7.0);
+  \draw[dashedarr] (13.2,-7.5) -- node[lbl,above,pos=0.7]{userId} (3.3,-7.5);
+  \draw[dashedarr] (3.3,-8.1) -- node[lbl,above]{cookie + 302 to app} (0,-8.1);
+  \draw[darr] (0,-8.8) -- node[lbl,above]{POST /refresh $\rightarrow$ access JWT} (3.3,-8.8);
+\end{tikzpicture}
+\caption{Sign-in sequence with the Microsoft adapter (OpenID Connect authorization code flow with PKCE). All browser requests to A03 pass through the API Gateway, which is omitted for clarity.}
+\end{figure}
+
+\textbf{First sign-in:} if no \texttt{auth\_identities} row matches (\texttt{microsoft},
+\texttt{oid}), the core creates the user from the name and email in Microsoft's ID token
+(just-in-time provisioning). There is no separate signup step. On later sign-ins the stored name and
+email are refreshed from Microsoft.
+
+\textbf{Institute restriction:} the application is registered in Microsoft Entra ID as a
+\emph{single-tenant} app, and the adapter also checks the tenant id (\texttt{tid}) in the ID token, so
+only accounts from the institute can sign in.
+
+\subsubsection*{Configuration}
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+\textbf{Setting} & \textbf{Meaning} \\
+\midrule
+\texttt{AUTH\_PROVIDER} & Active adapter: \texttt{microsoft} in v1 \\
+\texttt{MS\_TENANT\_ID} & The institute's Microsoft Entra tenant id \\
+\texttt{MS\_CLIENT\_ID} & Application (client) id from the Entra app registration \\
+\texttt{MS\_CLIENT\_SECRET} & Client secret; stored as a Kubernetes Secret, never in the code or image \\
+\texttt{MS\_REDIRECT\_URI} & Public URL of \texttt{/api/auth/callback} registered in Entra \\
+\texttt{APP\_URL} & Frontend URL to return to after sign-in \\
+\bottomrule
+\end{tabularx}
+\caption{Auth Service configuration.}
+\end{table}
+
+For development and the course demo, the app can be registered in any Microsoft Entra tenant the team
+controls (for example a free developer tenant). For the college deployment, the institute's IT admin
+registers it in the institute tenant and supplies these values; no code changes.
+
+\subsubsection*{Endpoints}
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}l l X@{}}
+\toprule
+\textbf{Endpoint} & \textbf{Functions} & \textbf{Description} \\
+\midrule
+\texttt{GET /api/auth/config} & M01-FN02 & Active provider name and button label \\
+\texttt{GET /api/auth/login} & M01-FN03 & Redirects the browser to Microsoft's sign-in page \\
+\texttt{GET /api/auth/callback} & M01-FN04--06, M02-FN01--03 & Completes sign-in, creates the user on first sign-in, sets the refresh cookie and redirects to the app \\
+\texttt{POST /api/auth/refresh} & M01-FN07 & New access token from the refresh cookie \\
+\texttt{POST /api/auth/logout} & M01-FN08 & Revokes the refresh token and clears the cookie \\
+\texttt{GET /api/auth/me} & M02-FN04 & Current user's profile \\
+\texttt{GET /.well-known/jwks.json} & M01-FN09 & Public key for the gateway (internal) \\
+\texttt{GET /internal/users?ids=...} & M02-FN05 & Display names for a batch of userIds \\
+\bottomrule
+\end{tabularx}
+\caption{Auth Service endpoints.}
+\end{table}
+
+\subsubsection*{Token design (proposed)}
+\begin{itemize}
+  \item \textbf{Microsoft's tokens stay inside A03.} The ID token from Microsoft is used only to
+        identify the student and is then discarded. The rest of the system uses OnCampus Deals' own
+        tokens, so no service depends on Microsoft.
+  \item \textbf{Access token:} a JWT signed with RS256 (private key held only by A03), claims
+        \texttt{sub} = userId, \texttt{role} = \texttt{student}, short expiry (about 15 minutes). It
+        is returned by \texttt{/refresh} and kept in the frontend's memory. The gateway verifies it
+        with the public key, so no service ever calls A03 per request.
+  \item \textbf{Refresh token:} a random value, stored hashed in \texttt{auth\_db}, valid for a few
+        days, and sent to the browser only as an \texttt{HttpOnly}, \texttt{Secure},
+        \texttt{SameSite} cookie limited to \texttt{/api/auth}. \textbf{Logout} deletes it, so the
+        session cannot be extended; the current access token expires within minutes.
+\end{itemize}
+
+\subsection{Data Management Strategy}
+
+\begin{decision}{Decision: local relational database (PostgreSQL, \texttt{auth\_db}); no passwords stored}
+The Auth Service owns a private PostgreSQL database. No other service accesses it; they use
+\texttt{/internal/users} instead. Since Microsoft verifies credentials, \texttt{auth\_db} holds no
+passwords: only user profiles, links to Microsoft identities and refresh tokens.
+\end{decision}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+\textbf{Table} & \textbf{Columns and constraints} \\
+\midrule
+\texttt{users} & \texttt{user\_id} UUID PK, \texttt{name}, \texttt{email} \textbf{UNIQUE}, \texttt{role} (default \texttt{student}), \texttt{created\_at}, \texttt{last\_login\_at} \\
+\texttt{auth\_identities} & \texttt{id} PK, \texttt{provider} (\texttt{microsoft}), \texttt{external\_id} (Microsoft \texttt{oid}), \texttt{user\_id} FK $\rightarrow$ users, \texttt{created\_at}; \textbf{UNIQUE} (\texttt{provider}, \texttt{external\_id}) \\
+\texttt{refresh\_tokens} & \texttt{token\_hash} PK, \texttt{user\_id} FK $\rightarrow$ users, \texttt{expires\_at}, \texttt{created\_at} \\
+\bottomrule
+\end{tabularx}
+\caption{auth\_db schema.}
+\end{table}
+
+\textbf{Why keep \texttt{auth\_identities} with only one provider:} it keeps the provider's identifier
+(Microsoft's \texttt{oid}) separate from our own \texttt{user\_id}. If a Google adapter is added later,
+its identities go in the same table with \texttt{provider = google}, and nothing else changes.
+
+\textbf{Why relational:} identity data is small, highly structured and needs strong guarantees:
+unique emails, unique (provider, externalId) pairs, foreign keys, and creating a user and its identity
+in one \textbf{transaction} on first sign-in (both or neither, even if the student double-clicks).
+These are native strengths of a relational database; a NoSQL store would push these checks into
+application code.
+
+\textbf{Why local:} profiles and session tokens are personal and security-sensitive. Keeping them in a
+database only the Auth Service can reach limits exposure, and lets the provider-specific table
+(\texttt{auth\_identities}) change without affecting any other service.
+
+% ---------------------------------------------------------------------------
+\section{A04 -- Marketplace Service}
+
+\subsection{Recommended Style: Layered Architecture (Modular)}
+
+The Marketplace Service is a classic request/response CRUD service, so it uses a \textbf{layered
+architecture} (controller $\rightarrow$ service $\rightarrow$ repository). Inside, the code is split
+vertically into three packages, one per functional module, so that boundaries stay clear and Media
+could be extracted into its own service later if needed.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+  \node[font=\small\bfseries] at (-4.3,0.8) {listing (M04)};
+  \node[font=\small\bfseries] at (0,0.8)  {media (M05)};
+  \node[font=\small\bfseries] at (4.3,0.8)  {search (M06)};
+
+  \foreach \x/\k/\a/\b/\c in {-4.3/L/ListingController/ListingService/ListingRepository,
+                           0/M/MediaController/MediaService/MediaRepository,
+                           4.3/B/BrowseController/BrowseService/SearchRepository} {
+    \node[box=appfill,minimum width=3.2cm] (c\k) at (\x,0) {\a};
+    \node[box=svcfill,minimum width=3.2cm] (s\k) at (\x,-1.4) {\b};
+    \node[box=dbfill,minimum width=3.2cm]  (r\k) at (\x,-2.8) {\c};
+    \draw[arr] (c\k) -- (s\k); \draw[arr] (s\k) -- (r\k);
+  }
+  \node[anchor=east,font=\scriptsize\itshape,text=gray] at (-6.0,0) {API layer};
+  \node[anchor=east,font=\scriptsize\itshape,text=gray] at (-6.0,-1.4) {Business layer};
+  \node[anchor=east,font=\scriptsize\itshape,text=gray] at (-6.0,-2.8) {Data layer};
+
+  \draw[arr] (sM) -- (sL);
+  \draw[arr] (sB) -- (sM);
+
+  \node[db] (pg) at (-2.2,-4.7) {marketplace\_db\\(PostgreSQL)};
+  \node[db,draw=orange!60!black,fill=extfill] (minio) at (1.6,-4.7) {MinIO\\(object storage)};
+  \draw[arr] (rL) -- (pg); \draw[arr] (rB) -- (pg); \draw[arr] (rM) -- (pg);
+  \draw[arr] (rM) -- node[lbl,right]{files} (minio);
+
+  \node[box=extfill,minimum width=2.6cm] (ac) at (5.0,-4.7) {Auth Service\\\footnotesize seller names};
+  \draw[dashedarr] (sB.east) -- (6.6,-1.4) |- (ac.east);
+\end{tikzpicture}
+\caption{Marketplace Service: three modules, each layered, sharing one private database. Horizontal arrows: MediaService asks ListingService for owner and status; BrowseService asks MediaService for media URLs.}
+\end{figure}
+
+\subsection{Justification}
+\begin{itemize}
+  \item \textbf{Fits the workload.} Every operation is a synchronous request with an immediate
+        response (create, edit, list, search, upload). Layers are the simplest proven structure for
+        this, well supported by all mainstream web frameworks.
+  \item \textbf{Separation of concerns.} HTTP and validation, business rules (ownership, status
+        transitions, media limits) and SQL are kept apart and tested separately.
+  \item \textbf{Modular packages} reflect M04, M05 and M06. Modules interact only through each
+        other's service classes, never through each other's repositories.
+  \item \textbf{Why not event-driven here:} nothing in v1 needs asynchronous processing; adding a
+        message broker would add complexity without benefit. (Video transcoding or thumbnails in a
+        later version would be a good reason to introduce events.)
+\end{itemize}
+
+\subsection{Relevant Details}
+
+\subsubsection*{Endpoints}
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}l X l@{}}
+\toprule
+\textbf{Endpoint} & \textbf{Description} & \textbf{Features} \\
+\midrule
+\texttt{POST /api/listings} & Create listing (status ACTIVE) & F04 \\
+\texttt{PATCH /api/listings/\{id\}} & Edit listing (owner only) & F06 \\
+\texttt{POST /api/listings/\{id\}/sold} & Mark as sold (owner only) & F07 \\
+\texttt{DELETE /api/listings/\{id\}} & Remove: soft delete to REMOVED (owner only) & F08 \\
+\texttt{GET /api/listings/mine} & My Listings, all statuses & F09 \\
+\texttt{GET /api/listings?q=\&category=\&page=} & Browse / search / filter ACTIVE listings & F10, F11 \\
+\texttt{GET /api/listings/\{id\}} & Listing details with media and seller name & F12 \\
+\texttt{GET /api/categories} & Fixed category list & F04, F11 \\
+\texttt{POST /api/listings/\{id\}/media} & Upload one image or video (multipart) & F05 \\
+\texttt{DELETE /api/media/\{mediaId\}} & Delete a media file (owner only) & F06 \\
+\texttt{GET /internal/listings/\{id\}} & Owner, title, status for the Chat Service & F13, F16 \\
+\bottomrule
+\end{tabularx}
+\caption{Marketplace Service endpoints.}
+\end{table}
+
+\subsubsection*{Listing lifecycle}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[state/.style={circle,draw=navy,fill=appfill,minimum size=1.7cm,font=\small\bfseries}]
+  \node[state] (a) at (0,0) {ACTIVE};
+  \node[state,fill=dbfill] (s) at (4.8,1.4) {SOLD};
+  \node[state,fill=red!10] (r) at (4.8,-1.8) {REMOVED};
+  \node (start) at (-2.4,0) {};
+  \draw[arr] (start) -- node[lbl,above]{create} (a);
+  \draw[arr] (a) to[loop above] node[lbl,above]{edit} (a);
+  \draw[arr] (a) -- node[lbl,above,sloped]{mark as sold} (s);
+  \draw[arr] (a) -- node[lbl,below,sloped]{remove} (r);
+  \draw[arr] (s) -- node[lbl,right]{remove} (r);
+\end{tikzpicture}
+\caption{Listing states. Only ACTIVE listings appear in browse; chats on SOLD or REMOVED listings are read-only.}
+\end{figure}
+
+\subsubsection*{Media upload flow}
+\begin{enumerate}
+  \item The owner uploads one file per request; the gateway allows a large body only on this route.
+  \item MediaService checks ownership and that the listing is ACTIVE, then validates the file type
+        (JPEG/PNG/WebP or MP4/WebM), size (5 MB / about 50 MB), count (max 5 images, 1 video) and
+        video duration (about 1 minute).
+  \item The file is stored in MinIO under a generated key
+        (\texttt{listings/\{listingId\}/\{uuid\}.\{ext\}}); only its metadata goes into PostgreSQL.
+  \item To display media, the service returns time-limited \textbf{pre-signed URLs}, so browsers
+        download files directly from MinIO and large videos never pass through the service.
+\end{enumerate}
+
+\subsubsection*{Search}
+For v1 scale (hundreds to a few thousand listings), PostgreSQL's built-in full-text search on title
+and description plus an index on (\texttt{status}, \texttt{category}, \texttt{created\_at}) is enough.
+Results are paginated (20 per page) and exclude the requesting user's own listings. A dedicated
+search engine (for example Elasticsearch) is unnecessary at this size.
+
+\subsubsection*{Seller names}
+Browse pages show seller names, which belong to the Auth Service. In v1, BrowseService makes
+\textbf{one batch call} per page (\texttt{/internal/users?ids=...}) and caches names briefly. If this
+becomes a bottleneck, the name can be copied into the listing when it is created.
+
+\subsection{Data Management Strategy}
+
+\begin{decision}{Decision: local relational database (PostgreSQL) + object storage (MinIO)}
+Structured listing and media metadata live in a private PostgreSQL database
+(\texttt{marketplace\_db}). The image and video files themselves live in MinIO, an S3-compatible
+object store. This is \emph{polyglot persistence}: each kind of data goes in the store suited to it.
+\end{decision}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+\textbf{Table} & \textbf{Columns and constraints} \\
+\midrule
+\texttt{listings} & \texttt{listing\_id} UUID PK, \texttt{owner\_id} UUID (userId from A03, no FK), \texttt{title}, \texttt{description}, \texttt{price} (non-negative), \texttt{category}, \texttt{condition} (new / like\_new / used), \texttt{status} (ACTIVE / SOLD / REMOVED), \texttt{created\_at}, \texttt{updated\_at}; indexes on (\texttt{status}, \texttt{category}, \texttt{created\_at}), \texttt{owner\_id}, full-text on title + description \\
+\texttt{listing\_media} & \texttt{media\_id} UUID PK, \texttt{listing\_id} FK $\rightarrow$ listings, \texttt{type} (IMAGE / VIDEO), \texttt{object\_key}, \texttt{content\_type}, \texttt{size\_bytes}, \texttt{position} (0 = cover), \texttt{created\_at} \\
+\bottomrule
+\end{tabularx}
+\caption{marketplace\_db schema.}
+\end{table}
+
+\textbf{Why relational for listings:} listings have a fixed structure and are queried by several
+fields at once (status, category, price, owner, text). Relational databases handle these filters,
+indexes, check constraints (price, status values) and the listing--media relationship natively.
+
+\textbf{Why object storage for files:} videos of about 50 MB do not belong in a database: they bloat
+backups and slow queries. Object storage is cheap, scales independently and serves files directly to
+browsers through pre-signed URLs. MinIO runs inside the cluster for the course project and can be
+swapped for a cloud S3 bucket by changing configuration only.
+
+\textbf{Why local:} listings are owned by this service alone. The Chat Service needs only three fields
+(owner, title, status) and gets them through \texttt{/internal/listings/\{id\}}.
+
+% ---------------------------------------------------------------------------
+\section{A05 -- Chat Service}
+
+\subsection{Recommended Style: Event-Driven Architecture (with a Layered REST Part)}
+
+Live chat is naturally \textbf{event-driven}: a message sent by one user is an event that must be
+pushed to the other user immediately, without them asking for it. The Chat Service therefore has two
+parts:
+
+\begin{itemize}
+  \item an \textbf{event-driven real-time part} (M08): WebSocket handlers receive and emit events,
+        and a Redis publish/subscribe channel acts as the event broker between replicas;
+  \item a small \textbf{layered REST part} (M07): request/response endpoints for opening a chat, My
+        Chats and loading history.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+  \node[box=extfill,minimum width=2.6cm] (buyer)  at (-5.2,0) {Buyer's browser};
+  \node[box=extfill,minimum width=2.6cm] (seller) at (5.2,0)  {Seller's browser};
+
+  \node[box=svcfill,minimum width=3.6cm,minimum height=2.3cm,align=left] (r1) at (-3.0,-2.6)
+    {\textbf{Chat replica 1}\\\footnotesize WebSocket handler\\\footnotesize ChatService (rules)\\\footnotesize Repository};
+  \node[box=svcfill,minimum width=3.6cm,minimum height=2.3cm,align=left] (r2) at (3.0,-2.6)
+    {\textbf{Chat replica 2}\\\footnotesize WebSocket handler\\\footnotesize ChatService (rules)\\\footnotesize Repository};
+
+  \node[db,draw=red!50!black,fill=red!10,minimum width=3.2cm] (redis) at (0,-5.4) {Redis channel\\\texttt{chat-events}};
+  \node[db,minimum width=2.6cm] (pg) at (-5.6,-5.4) {chat\_db\\(PostgreSQL)};
+  \node[box=extfill,minimum width=3.0cm] (mkt) at (0,0) {Marketplace Service\\\footnotesize listing status};
+
+  \draw[arr] (buyer) -- node[lbl,left]{1. send\_message} (r1);
+  \draw[arr] (r1) -- node[lbl,left]{2. save} (pg);
+  \draw[arr] (r1) -- node[lbl,left=4pt]{3. publish} (redis);
+  \draw[arr] (redis) -- node[lbl,right=4pt]{4. event} (r2);
+  \draw[arr] (r2) -- node[lbl,right]{5. new\_message} (seller);
+  \draw[dashedarr] (r1.north east) -- node[lbl,below right]{writable? (cached)} (mkt.south);
+\end{tikzpicture}
+\caption{Event flow when the buyer and the seller are connected to different Chat Service replicas.}
+\end{figure}
+
+\subsection{Justification}
+\begin{itemize}
+  \item \textbf{Push, not pull.} Messages must reach the receiver instantly; events over WebSockets
+        avoid the delay and wasted requests of polling.
+  \item \textbf{Horizontal scaling.} Each WebSocket is tied to one replica. With the Redis
+        publish/subscribe channel, every replica receives every message event and delivers it to
+        the users connected to it, so replicas can be added freely and no sticky routing is needed.
+  \item \textbf{Loose coupling.} The sender's replica does not need to know where the receiver is
+        connected; it only publishes the event.
+  \item \textbf{Layered REST part} keeps the simple operations (history, chat list) in the familiar
+        controller--service--repository structure, sharing the same business rules as the
+        real-time path.
+\end{itemize}
+
+\subsection{Relevant Details}
+
+\subsubsection*{REST endpoints}
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}l X l@{}}
+\toprule
+\textbf{Endpoint} & \textbf{Description} & \textbf{Features} \\
+\midrule
+\texttt{POST /api/chats} \{listingId\} & Open the chat for (listing, buyer), creating it if new; rejected for the owner or a non-ACTIVE listing & F13 \\
+\texttt{GET /api/chats} & My Chats: listing title, other person's name, last message, read-only flag & F15, F16 \\
+\texttt{GET /api/chats/\{id\}/messages?before=} & Message history, newest page first & F15 \\
+\texttt{WS /ws/chat} & WebSocket connection, JWT checked at handshake & F14 \\
+\bottomrule
+\end{tabularx}
+\caption{Chat Service endpoints.}
+\end{table}
+
+\subsubsection*{WebSocket events}
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}l l X@{}}
+\toprule
+\textbf{Event} & \textbf{Direction} & \textbf{Payload and meaning} \\
+\midrule
+\texttt{send\_message} & client $\rightarrow$ server & \texttt{chatId}, \texttt{text}, \texttt{clientMsgId} (to match the acknowledgement) \\
+\texttt{message\_ack} & server $\rightarrow$ sender & \texttt{clientMsgId}, \texttt{messageId}, \texttt{sentAt}: the message was saved \\
+\texttt{new\_message} & server $\rightarrow$ participants & \texttt{chatId}, \texttt{messageId}, \texttt{senderId}, \texttt{text}, \texttt{sentAt} \\
+\texttt{chat\_closed} & server $\rightarrow$ participants & \texttt{chatId}: listing sold or removed, chat is now read-only \\
+\texttt{error} & server $\rightarrow$ sender & \texttt{code} (NOT\_PARTICIPANT, CHAT\_READ\_ONLY, INVALID), \texttt{clientMsgId} \\
+\bottomrule
+\end{tabularx}
+\caption{WebSocket event types.}
+\end{table}
+
+\subsubsection*{Rules and behaviour}
+\begin{itemize}
+  \item \textbf{Save first, then deliver.} A message is published to Redis only after it is stored in
+        PostgreSQL, so a delivered message is never lost.
+  \item \textbf{Writable check:} before saving, the service checks the listing status with the
+        Marketplace Service, caching the answer for a short time (for example 30 seconds) to avoid a
+        call per message.
+  \item \textbf{Reconnect:} Redis pub/sub does not store events. A client that was offline simply
+        reloads history over REST when it reconnects, and PostgreSQL remains the source of truth.
+  \item \textbf{One chat per (listing, buyer)}, and the owner can never be the buyer.
+\end{itemize}
+
+\subsection{Data Management Strategy}
+
+\begin{decision}{Decision: local relational database (PostgreSQL) + Redis as a non-persistent event broker}
+Chats and messages are stored in a private PostgreSQL database (\texttt{chat\_db}). Redis is used
+only to pass events between replicas; it stores nothing that cannot be lost.
+\end{decision}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+\textbf{Table} & \textbf{Columns and constraints} \\
+\midrule
+\texttt{chats} & \texttt{chat\_id} UUID PK, \texttt{listing\_id}, \texttt{seller\_id}, \texttt{buyer\_id} (ids from other services, no FK), \texttt{listing\_title} (copy for My Chats), \texttt{created\_at}, \texttt{last\_message\_at}; \textbf{UNIQUE} (\texttt{listing\_id}, \texttt{buyer\_id}); CHECK \texttt{buyer\_id} $\neq$ \texttt{seller\_id} \\
+\texttt{messages} & \texttt{message\_id} UUID PK, \texttt{chat\_id} FK $\rightarrow$ chats, \texttt{sender\_id}, \texttt{text}, \texttt{sent\_at}; index on (\texttt{chat\_id}, \texttt{sent\_at}) \\
+\bottomrule
+\end{tabularx}
+\caption{chat\_db schema.}
+\end{table}
+
+\textbf{Why relational (and not NoSQL) for v1:} the main rules are constraints that a relational
+database enforces directly: one chat per (listing, buyer), buyer different from seller, and messages
+belonging to an existing chat. The main queries (``my chats ordered by last activity'', ``messages of
+a chat in time order'') are simple indexed queries. At campus scale (thousands of users), PostgreSQL
+handles the message volume easily. A wide-column or document NoSQL store (for example Cassandra or
+MongoDB) becomes worthwhile only at a much larger message volume; because the data is local to this
+service, it could be migrated later without affecting any other application.
+
+\textbf{Why Redis for events:} it provides very fast publish/subscribe with almost no setup. Since
+events are only a delivery path and PostgreSQL is the source of truth, Redis needs no persistence or
+backups.
+
+% ---------------------------------------------------------------------------
+\section{Summary}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.3cm} p{3.6cm} p{2.9cm} X@{}}
+\toprule
+\textbf{Application} & \textbf{Architecture style} & \textbf{Database} & \textbf{Data management} \\
+\midrule
+A01 Web Frontend & Layered component-based SPA & None & Stateless; temporary client state only \\
+A02 API Gateway & Pipes and Filters & None & Stateless; in-memory key and rate-limit caches \\
+A03 Auth Service & Microkernel + Layered & PostgreSQL & Local relational DB (\texttt{auth\_db}) \\
+A04 Marketplace Service & Layered (modular) & PostgreSQL + MinIO & Local relational DB (\texttt{marketplace\_db}) + object storage for files \\
+A05 Chat Service & Event-Driven + Layered & PostgreSQL + Redis & Local relational DB (\texttt{chat\_db}) + Redis pub/sub (non-persistent) \\
+\bottomrule
+\end{tabularx}
+\caption{Architecture and data management summary. System level: microservices with an API gateway and a database per service.}
+\end{table}
+
+\end{document}
