@@ -18,6 +18,27 @@ spring:
     enabled: true
     locations: classpath:db/migration
 
+auth:
+  provider: ${AUTH_PROVIDER:microsoft}        # microsoft | dev (dev is for local use only)
+  app-url: ${APP_URL:http://localhost:8080}   # where the browser lands after sign-in
+  jwt:
+    private-key: ${JWT_PRIVATE_KEY:}          # PKCS#8 PEM; empty = temporary key (local dev only)
+    ttl: ${JWT_TTL:24h}
+    issuer: ${JWT_ISSUER:oncampus-deals}
+  cookie:
+    name: ${SESSION_COOKIE_NAME:session}
+    secure: ${COOKIE_SECURE:true}
+    state-secret: ${LOGIN_STATE_SECRET:}      # empty = random (local dev only)
+  microsoft:
+    tenant-id: ${MS_TENANT_ID:}               # the tenant GUID
+    client-id: ${MS_CLIENT_ID:}
+    client-secret: ${MS_CLIENT_SECRET:}
+    redirect-uri: ${MS_REDIRECT_URI:http://localhost:8080/api/auth/callback}
+
+logging:
+  pattern:
+    level: "%5p [%X{requestId:-}]"
+
 management:
   endpoints:
     web:

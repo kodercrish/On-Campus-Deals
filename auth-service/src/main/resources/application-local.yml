@@ -1,0 +1,6 @@
+# Local development: SPRING_PROFILES_ACTIVE=local
+# Sign in with the built-in dev provider instead of Microsoft, and allow cookies over plain http.
+auth:
+  provider: dev
+  cookie:
+    secure: false
