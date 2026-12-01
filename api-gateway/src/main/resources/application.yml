@@ -5,14 +5,29 @@ server:
 spring:
   application:
     name: api-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            connect-timeout: 2000       # ms
+            response-timeout: 30s
 
 gateway:
   services:
     auth: ${AUTH_SERVICE_URL:http://localhost:8081}
     marketplace: ${MARKETPLACE_SERVICE_URL:http://localhost:8082}
     chat: ${CHAT_SERVICE_URL:http://localhost:8083}
-  # SKELETON ONLY: fake signed-in user forwarded by the stub JWT filter. Keep empty when shared.
-  dev-user-id: ${GATEWAY_DEV_USER_ID:}
+    frontend: ${FRONTEND_URL:http://localhost:5173}
+  jwks-url: ${JWKS_URL:${AUTH_SERVICE_URL:http://localhost:8081}/.well-known/jwks.json}
+  jwt-issuer: ${JWT_ISSUER:oncampus-deals}
+  cookie-name: ${SESSION_COOKIE_NAME:session}
+  # Under /api and /ws everything needs a JWT except these.
+  public-paths:
+    - /api/auth/config
+    - /api/auth/login
+    - /api/auth/callback
+    - /api/auth/logout
 
 management:
   endpoints:
