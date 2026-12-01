@@ -18,6 +18,20 @@ spring:
     enabled: true
     locations: classpath:db/migration
 
+services:
+  auth-url: ${AUTH_SERVICE_URL:http://localhost:8081}
+
+minio:
+  endpoint: ${MINIO_ENDPOINT:http://localhost:9000}               # as seen from this service
+  public-endpoint: ${MINIO_PUBLIC_ENDPOINT:http://localhost:9000} # as seen from the browser
+  access-key: ${MINIO_ACCESS_KEY:minioadmin}
+  secret-key: ${MINIO_SECRET_KEY:minioadmin}
+  bucket: ${MINIO_BUCKET:listing-media}
+
+logging:
+  pattern:
+    level: "%5p [%X{requestId:-}]"
+
 management:
   endpoints:
     web:
