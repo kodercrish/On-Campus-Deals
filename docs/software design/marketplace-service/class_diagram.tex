@@ -1,0 +1,254 @@
+\documentclass[tikz,border=12pt]{standalone}
+\usepackage{fontspec}
+\usetikzlibrary{shapes.multipart,arrows.meta,positioning,calc,fit,backgrounds}
+
+\definecolor{ctrl}{HTML}{DCEBFA}
+\definecolor{svc}{HTML}{DFF3E3}
+\definecolor{sec}{HTML}{FDEBD3}
+\definecolor{prov}{HTML}{EDE3F7}
+\definecolor{repo}{HTML}{FBE0E0}
+\definecolor{ent}{HTML}{FFF6CC}
+\definecolor{misc}{HTML}{ECEFF1}
+\definecolor{edge}{HTML}{37474F}
+
+\tikzset{
+  class/.style={rectangle split, rectangle split parts=3, draw=edge, thick,
+    anchor=north west, rectangle split part align={center,left,left},
+    font=\ttfamily\scriptsize, inner xsep=5pt, inner ysep=3.5pt, text width=#1},
+  class/.default=9cm,
+  future/.style={dashed, draw=gray, text=gray},
+  pkg/.style={draw=gray!70, rounded corners=6pt, dashed, inner sep=10pt},
+  pkglabel/.style={anchor=south west, font=\sffamily\bfseries\footnotesize, text=gray!80!black},
+  uses/.style={-{Stealth[length=7pt]}, thick, draw=edge},
+  dep/.style={-{Stealth[length=7pt]}, thick, dashed, draw=edge},
+  realizes/.style={-{Triangle[open,length=10pt,width=10pt]}, thick, dashed, draw=edge},
+  agg/.style={{Diamond[open,length=11pt,width=8pt]}-{Stealth[length=7pt]}, thick, draw=edge},
+  lbl/.style={font=\sffamily\scriptsize, fill=white, inner sep=1.5pt},
+}
+\newcommand{\cname}[2][]{{\sffamily\footnotesize #1\textbf{#2}}}
+\newcommand{\st}[1]{{\sffamily\scriptsize «#1»}\\}
+\newcommand{\sub}[1]{\\{\sffamily\scriptsize #1}}
+\newcommand{\E}{\hspace*{0pt}}
+
+\begin{document}
+\begin{tikzpicture}
+
+% ======================= listing (commands) =======================
+\node[class, fill=ctrl] (lc) at (0,0) {\st{RestController}\cname{ListingController}\sub{/api/listings \;(write side)}
+ \nodepart{second} - listingService: ListingService
+ \nodepart{third} + create(@CurrentUser u, ListingDetails) \hfill POST /\\
+ + edit(id, u, ListingDetails) \hfill PUT /\{id\}\\
+ + markSold(id, u) \hfill POST /\{id\}/sold\\
+ + relist(id, u) \hfill POST /\{id\}/relist\\
+ + remove(id, u) \hfill DELETE /\{id\}};
+
+\node[class, fill=svc] (ls) at (10,0) {\st{Service}\cname{ListingService}\sub{@Transactional; thin: load → call domain → save}
+ \nodepart{second} - listings: ListingRepository
+ \nodepart{third} + create(ownerId, d: ListingDetails): UUID\\
+ + edit(id, userId, d)\\
+ + markSold(id, userId) \;/\; relist(id, userId)\\
+ + remove(id, userId)\\
+ + requireEditable(id, userId): Listing \hfill // for media\\
+ - load(id): Listing \hfill // 404 if missing};
+
+\node[class, fill=ent] (le) at (20,0) {\st{Entity}\cname{Listing}\sub{table listings · rich domain object, no setters}
+ \nodepart{second} - id: UUID \hfill PK\\- ownerId: UUID \hfill // from auth\\- title: String\\- description: String\\- price: BigDecimal \hfill // ≥ 0\\- category: Category\\- condition: Condition\\- status: ListingStatus\\- createdAt, updatedAt: Instant
+ \nodepart{third} + create(ownerId, d): Listing \hfill «static»\\
+ + edit(userId, d) \hfill // ACTIVE only\\
+ + markSold(userId)\\
+ + relist(userId)\\
+ + remove(userId)\\
+ + requireEditableBy(userId)\\
+ - requireOwner(userId) \hfill → NotOwnerException\\
+ - moveTo(next) \hfill → InvalidTransitionException};
+
+\node[class=8cm, fill=ent] (lst) at (30,0) {\st{enum}\cname{ListingStatus}
+ \nodepart{second} ACTIVE, SOLD, REMOVED\\- allowedNext: Set<ListingStatus>
+ \nodepart{third} + canMoveTo(next): boolean\\
+ \hspace*{1em}// ACTIVE → SOLD | REMOVED\\
+ \hspace*{1em}// SOLD \;\;→ ACTIVE | REMOVED\\
+ \hspace*{1em}// REMOVED → (none)\\
+ + visibleInBrowse(): boolean \hfill // ACTIVE};
+
+\node[class=8cm, fill=ent] (cat) at (30,-4.9) {\st{enum}\cname{Category}
+ \nodepart{second} BOOKS, ELECTRONICS, FURNITURE, CYCLES,\\CLOTHING, SPORTS, STATIONERY, OTHER
+ \nodepart{third} \E};
+
+\node[class=8cm, fill=ent] (cond) at (30,-7.4) {\st{enum}\cname{Condition}
+ \nodepart{second} NEW, LIKE\_NEW, USED
+ \nodepart{third} \E};
+
+\node[class, fill=repo] (lr) at (0,-6.4) {\st{interface}\cname{ListingRepository}\sub{extends JpaRepository<Listing, UUID>,\\JpaSpecificationExecutor<Listing>}
+ \nodepart{second} \E
+ \nodepart{third} + findByOwnerIdAndStatusNot(owner, REMOVED,\\\hspace*{1em}page): Page<Listing> \hfill // My Listings};
+
+% ======================= media =======================
+\node[class, fill=ctrl] (mc) at (0,-12.4) {\st{RestController}\cname{MediaController}\sub{/api/listings/\{id\}/media}
+ \nodepart{second} - mediaService: MediaService
+ \nodepart{third} + requestUpload(id, u, UploadRequest) \hfill POST /\\
+ \hspace*{1em}: UploadTicket\\
+ + confirm(id, mediaId, u) \hfill POST /\{mediaId\}/confirm\\
+ + delete(id, mediaId, u) \hfill DELETE /\{mediaId\}};
+
+\node[class, fill=svc] (ms) at (10,-12.4) {\st{Service}\cname{MediaService}
+ \nodepart{second} - media: ListingMediaRepository\\- listingService: ListingService\\- policies: MediaPolicyRegistry\\- storage: MediaStorage
+ \nodepart{third} + requestUpload(listingId, userId, req): UploadTicket\\
+ + confirm(listingId, mediaId, userId): MediaView\\
+ + delete(listingId, mediaId, userId)\\
+ + viewUrls(listingId): List<MediaView>\\
+ + thumbnails(ids): Map<UUID, URL>\\
+ + purgeAbandoned() \hfill @Scheduled, hourly};
+
+\node[class, fill=prov] (reg) at (20,-12.4) {\st{Component}\cname{MediaPolicyRegistry}
+ \nodepart{second} - policies: Map<MediaType, MediaPolicy>
+ \nodepart{third} + forType(type): MediaPolicy};
+
+\node[class=8cm, fill=prov] (pol) at (30,-12.4) {\st{interface}\cname{MediaPolicy}
+ \nodepart{second} \E
+ \nodepart{third} + type(): MediaType\\
+ + maxBytes(): long\\
+ + validate(req, existing: List<ListingMedia>)};
+
+\node[class=3.75cm, fill=prov] (img) at (30,-16.8) {\st{Component}\cname{ImagePolicy}
+ \nodepart{second} ≤ 5 MB, max 5\\jpeg/png/webp
+ \nodepart{third} \E};
+\node[class=3.75cm, fill=prov] (vid) at (34.25,-16.8) {\st{Component}\cname{VideoPolicy}
+ \nodepart{second} ≤ 50 MB, max 1\\mp4/webm
+ \nodepart{third} \E};
+
+\node[class, fill=sec] (stor) at (10,-20.6) {\st{interface}\cname{MediaStorage}\sub{port: what the service needs from storage}
+ \nodepart{second} \E
+ \nodepart{third} + presignUpload(key, contentType, maxBytes): PresignedUpload\\
+ + presignDownload(key): URL\\
+ + stat(key): Optional<StoredObject>\\
+ + delete(key)};
+
+\node[class, fill=sec] (minio) at (20,-20.6) {\st{Component}\cname{MinioMediaStorage}\sub{adapter: only class importing the MinIO SDK}
+ \nodepart{second} - client: MinioClient\\- bucket: String\\- urlTtl: Duration \hfill // 10 min
+ \nodepart{third} // presigned POST with content-length-range\\// key = listings/\{listingId\}/\{mediaId\}};
+
+\node[class, fill=repo] (mr) at (0,-17.6) {\st{interface}\cname{ListingMediaRepository}\sub{extends JpaRepository<ListingMedia, UUID>}
+ \nodepart{second} \E
+ \nodepart{third} + findByListingIdAndStatus(id, READY)\\
+ + findByListingIdInAndPosition(ids, 0)\\
+ + findByStatusAndCreatedAtBefore(PENDING, t)};
+
+\node[class, fill=ent] (me) at (0,-22.2) {\st{Entity}\cname{ListingMedia}\sub{table listing\_media}
+ \nodepart{second} - id: UUID \hfill PK\\- listingId: UUID \hfill FK\\- type: MediaType \hfill IMAGE | VIDEO\\- objectKey: String\\- contentType: String\\- sizeBytes: long\\- status: MediaStatus \hfill PENDING | READY\\- position: int \hfill // 0 = thumbnail\\- createdAt: Instant
+ \nodepart{third} + markReady(actualSize, actualType)};
+
+% ======================= browse (queries) =======================
+\node[class, fill=ctrl] (bc) at (0,-30.0) {\st{RestController}\cname{BrowseController}\sub{/api/listings \;(read side)}
+ \nodepart{second} - browseService: BrowseService
+ \nodepart{third} + search(q, category, condition, minPrice,\\\hspace*{1em}maxPrice, sort, page) \hfill GET /\\
+ + details(id, u) \hfill GET /\{id\}\\
+ + mine(u, page) \hfill GET /mine};
+
+\node[class, fill=ctrl] (ic) at (0,-35.6) {\st{RestController}\cname{InternalListingController}\sub{/internal/listings \;(cluster-only, used by chat)}
+ \nodepart{second} - browseService: BrowseService
+ \nodepart{third} + summary(id): ListingSummary \hfill GET /\{id\}};
+
+\node[class, fill=svc] (bs) at (10,-30.0) {\st{Service}\cname{BrowseService}\sub{@Transactional(readOnly = true)}
+ \nodepart{second} - search: ListingSearch\\- listings: ListingRepository\\- media: MediaService\\- users: UserDirectory
+ \nodepart{third} + search(c: SearchCriteria, viewer, page): Page<ListingCard>\\
+ + details(id, viewer): ListingDetailsView\\
+ + mine(userId, page): Page<ListingCard>\\
+ + summary(id): ListingSummary};
+
+\node[class, fill=sec] (lsrch) at (20,-30.0) {\st{interface}\cname{ListingSearch}\sub{port: v1 simple, v2 ranked}
+ \nodepart{second} \E
+ \nodepart{third} + search(c: SearchCriteria, viewer, page)\\\hspace*{1em}: Page<Listing>};
+
+\node[class, fill=sec] (jpa) at (20,-35.6) {\st{Component}\cname{JpaListingSearch}
+ \nodepart{second} - listings: ListingRepository
+ \nodepart{third} + search(...) \hfill // ILIKE on title + description\\
+ \hspace*{1em}// sort: newest | price asc | price desc};
+
+\node[class, fill=white, future] (fts) at (10,-35.6) {\st{Component}\cname{FullTextListingSearch}\sub{(future, v2)}
+ \nodepart{second} \E
+ \nodepart{third} + search(...) \hfill // tsvector + ts\_rank};
+
+\node[class, fill=sec] (spec) at (20,-40.0) {\st{utility}\cname{ListingSpecifications}\sub{each method = one optional filter}
+ \nodepart{second} \E
+ \nodepart{third} + isActive() \;/\; notOwnedBy(userId)\\
+ + keyword(q) \;/\; inCategory(c) \;/\; hasCondition(c)\\
+ + priceBetween(min, max) \hfill // null → no filter};
+
+\node[class=8cm, fill=sec] (udir) at (30,-30.0) {\st{interface}\cname{UserDirectory}\sub{port: who is this owner?}
+ \nodepart{second} \E
+ \nodepart{third} + namesOf(ids: Set<UUID>): Map<UUID,String>};
+
+\node[class=8cm, fill=sec] (audir) at (30,-35.6) {\st{Component}\cname{AuthServiceUserDirectory}
+ \nodepart{second} - http: RestClient
+ \nodepart{third} // GET auth /internal/users?ids=...\\// one batch call per page;\\// on failure: "Campus user"};
+
+% ======================= common / config / dto =======================
+\node[class, fill=misc] (cur) at (0,-47.0) {\st{Component}\cname{CurrentUserArgumentResolver}
+ \nodepart{second} \E
+ \nodepart{third} // resolves @CurrentUser UUID from X-User-Id\\// (header set by the gateway)};
+
+\node[class, fill=misc] (geh) at (10,-47.0) {\st{RestControllerAdvice}\cname{GlobalExceptionHandler}
+ \nodepart{second} \E
+ \nodepart{third} NotFoundException \hfill → 404\\
+ NotOwnerException \hfill → 403\\
+ InvalidTransitionException \hfill → 409\\
+ MediaRuleException, validation \hfill → 400};
+
+\node[class, fill=misc] (props) at (20,-47.0) {\st{ConfigurationProperties}\cname{MarketplaceProperties}
+ \nodepart{second} - minio.endpoint, bucket \hfill MINIO\_*\\- minio.accessKey, secretKey \hfill MINIO\_*\\- media.urlTtl \hfill 10m\\- media.pendingTtl \hfill 1h\\- authServiceUrl \hfill AUTH\_SERVICE\_URL
+ \nodepart{third} \E};
+
+\node[draw=edge, thick, fill=misc, anchor=north west, text width=8.6cm, font=\ttfamily\scriptsize, align=left, inner sep=5pt] (dto) at (30,-40.0) {%
+ {\sffamily\scriptsize «record»s (dto)}\\[3pt]
+ ListingDetails(title, description, price,\\\hspace*{6em}category, condition)\\
+ SearchCriteria(q, category, condition,\\\hspace*{6em}minPrice, maxPrice, sort)\\
+ UploadRequest(type, contentType, sizeBytes)\\
+ UploadTicket(mediaId, url, formFields, expiresAt)\\
+ PresignedUpload(url, formFields, expiresAt)\\
+ StoredObject(sizeBytes, contentType)\\
+ MediaView(mediaId, type, url)\\
+ ListingCard(id, title, price, category,\\\hspace*{6em}condition, thumbnailUrl, ownerName)\\
+ ListingDetailsView(card fields, description,\\\hspace*{6em}status, media, isOwner)\\
+ ListingSummary(id, ownerId, title, status,\\\hspace*{6em}thumbnailUrl)};
+
+% ======================= packages =======================
+\begin{scope}[on background layer]
+ \node[pkg, fit=(lc)(ls)(le)(lst)(cat)(cond)(lr)] (p1) {}; \node[pkglabel] at (p1.north west) {listing \,(M04 · write side)};
+ \node[pkg, fit=(mc)(ms)(reg)(pol)(img)(vid)(stor)(minio)(mr)(me)] (p2) {}; \node[pkglabel] at (p2.north west) {media \,(M05)};
+ \node[pkg, fit=(bc)(ic)(bs)(lsrch)(jpa)(fts)(spec)(udir)(audir)] (p3) {}; \node[pkglabel] at (p3.north west) {browse \,(M06 · read side)};
+ \node[pkg, fit=(cur)(geh)(props)] (p4) {}; \node[pkglabel] at (p4.north west) {common / config};
+ \node[pkg, fit=(dto)] (p5) {}; \node[pkglabel] at (p5.north west) {dto};
+\end{scope}
+
+% ======================= relationships =======================
+% listing
+\draw[uses] (lc.east |- ls.text split) ++(0,-0.3) coordinate (x1) -- (x1 -| ls.west);
+\draw[uses] (ls.east |- le.text split) ++(0,-1.4) coordinate (x2) -- node[lbl, above=1pt] {calls} (x2 -| le.west);
+\draw[uses] (le.east |- lst.text split) ++(0,-0.3) coordinate (x3) -- (x3 -| lst.west);
+\draw[uses] ($(le.east |- cat.west)$) -- (cat.west);
+\draw[uses] ($(le.east |- cat.west)+(0.4,0)$) |- (cond.west);
+\draw[uses] ($(ls.south west)+(1.2,0)$) |- (lr.east);
+% media
+\draw[uses] (mc.east |- ms.text split) ++(0,-0.3) coordinate (y1) -- (y1 -| ms.west);
+\draw[uses] (ms.north) -- node[lbl, right=2pt, align=left] {requireEditable\\(owner + ACTIVE)} (ms.north |- ls.south);
+\draw[uses] (ms.east |- reg.text split) ++(0,-0.3) coordinate (y2) -- (y2 -| reg.west);
+\draw[agg] (reg.east |- pol.text split) ++(0,-0.3) coordinate (y3) -- node[lbl, above=1pt] {1..*} (y3 -| pol.west);
+\draw[realizes] (img.north) -- (img.north |- pol.south);
+\draw[realizes] (vid.north) -- (vid.north |- pol.south);
+\draw[uses] (ms.south) -- (stor.north);
+\draw[realizes] (minio.west |- stor.text split) ++(0,-0.6) coordinate (y4) -- (y4 -| stor.east);
+\draw[uses] ($(ms.south west)+(0.6,0)$) |- ($(mr.east)+(0,0.4)$);
+\draw[dep] (mr.south) -- node[lbl, right=2pt] {manages} (me.north);
+% browse
+\draw[uses] (bc.east |- bs.text split) ++(0,-0.3) coordinate (z1) -- (z1 -| bs.west);
+\draw[uses] (ic.east) -- ++(0.35,0) |- ($(bs.south west)+(0,0.6)$);
+\draw[uses] (bs.east |- lsrch.text split) ++(0,-0.3) coordinate (z2) -- (z2 -| lsrch.west);
+\draw[realizes] (jpa.north) -- (lsrch.south);
+\draw[realizes, draw=gray] (fts.east) -- ++(0.32,0) |- ($(lsrch.south)+(-2.5,-0.7)$) -- ($(lsrch.south)+(-2.5,0)$);
+\draw[uses] (jpa.south) -- node[lbl, right=2pt] {combines} (spec.north);
+\draw[uses] ($(bs.north)+(1.5,0)$) -- ++(0,0.6) -| node[lbl, pos=0.25, above=1pt] {owner names} (udir.north);
+\draw[realizes] (audir.north) -- (udir.south);
+\draw[uses] ($(bs.north east)+(0,-0.35)$) -- ++(0.3,0) |- ($(ms.east)+(0,-1.9)$);
+\node[lbl, align=left, anchor=west] at ($(bs.north east)+(0.4,1.6)$) {thumbnails,\\media URLs};
+\end{tikzpicture}
+\end{document}

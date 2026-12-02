@@ -1,0 +1,34 @@
+\documentclass[tikz,border=14pt]{standalone}
+\input{pstyle}
+\usepackage{pifont}
+\newcommand{\yes}{\textcolor{green!50!black}{\ding{51}}}
+\newcommand{\no}{\textcolor{red!70!black}{\ding{55}}}
+\tikzset{
+  state/.style={rectangle split, rectangle split parts=2, rounded corners=8pt, draw=blu, line width=0.9pt,
+    rectangle split part fill={blu,white}, rectangle split part align={center,left}, text width=5.6cm, font=\small, inner sep=5pt},
+  tr/.style={-{Stealth[length=9pt]}, line width=1pt, draw=ln},
+  tl/.style={font=\small\ttfamily, fill=white, inner sep=2pt},
+}
+\begin{document}
+\begin{tikzpicture}
+\node[circle, fill=ln, minimum size=11pt, inner sep=0] (init) at (-4.3,0) {};
+\node[state] (A) at (2.5,0) {\centering\textcolor{white}{\textbf{\large ACTIVE}}\par\nodepart{second}\raggedright
+ \yes{} shown in browse \& search\\ \yes{} owner can edit \& add media\\ \yes{} chats open\par};
+\node[state] (S) at (14.5,0) {\centering\textcolor{white}{\textbf{\large SOLD}}\par\nodepart{second}\raggedright
+ \no{} hidden from browse\\ \no{} frozen (relist to change)\\ \no{} chats read-only, banner\par};
+\node[state] (R) at (8.5,-6.2) {\centering\textcolor{white}{\textbf{\large REMOVED}}\par\nodepart{second}\raggedright
+ soft delete (row + media kept)\\ \no{} hidden everywhere\\ \no{} chats read-only, banner\par};
+\node[circle, draw=ln, line width=1pt, minimum size=15pt, inner sep=0] (fin) at (8.5,-10.6) {};
+\node[circle, fill=ln, minimum size=9pt, inner sep=0] at (fin) {};
+
+\draw[tr] (init) -- node[tl, above=2pt] {create()} (A.west);
+\draw[tr] ($(A.east)+(0,0.45)$) -- node[tl, above=2pt] {markSold(owner)} ($(S.west)+(0,0.45)$);
+\draw[tr] ($(S.west)+(0,-0.45)$) -- node[tl, below=2pt] {relist(owner)} ($(A.east)+(0,-0.45)$);
+\draw[tr] (A.south) |- node[tl, pos=0.3, left=2pt] {remove(owner)} (R.west);
+\draw[tr] (S.south) |- node[tl, pos=0.3, right=2pt] {remove(owner)} (R.east);
+\draw[tr] (R.south) -- node[tl, right=3pt, font=\small\itshape] {final, no way back} (fin);
+
+\node[tag] at (8.5,3.2) {State Machine \,·\, rules live in ListingStatus.canMoveTo()};
+\node[font=\small, text width=18cm, align=center, text=ln] at (8.5,-12.3) {Any other move (e.g. edit a SOLD listing, relist a REMOVED one, or a non-owner calling these)\\is rejected by the \texttt{Listing} object itself: \texttt{InvalidTransitionException} → 409, \texttt{NotOwnerException} → 403.};
+\end{tikzpicture}
+\end{document}

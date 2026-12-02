@@ -2,9 +2,13 @@
 
 **Stack:** Java + Spring Boot · **DB:** `auth_db` (PostgreSQL) · **Modules:** M01 Authentication, M02 User Management
 
+**Diagrams:** `design_patterns.png` is the simple view of which pattern each class belongs to; `class_diagram.png` is the detailed view.
+
+![Design patterns](design_patterns.png)
+
 ![Auth service class diagram](class_diagram.png)
 
-> The diagram source is `class_diagram.tex` (TikZ). Rebuild it with `tectonic class_diagram.tex`, then `pdftoppm -png -r 200 -singlefile class_diagram.pdf class_diagram`.
+> The diagram sources are the `.tex` files (TikZ; `design_patterns.tex` needs `pstyle.tex` next to it). Rebuild with `tectonic <name>.tex`, then `pdftoppm -png -r 200 -singlefile <name>.pdf <name>`.
 
 ## What the service does
 - It signs students in with their **institute Microsoft account**. There is no local password login.
@@ -25,6 +29,15 @@
 | `dto` | Immutable records passed between layers. Entities are never returned from the API. |
 | `config` | `AuthProperties`, bound from environment variables (Kubernetes ConfigMap/Secret). |
 | `exception` | `AuthException`, plus a handler that redirects to the login page with an error code. |
+
+## Design patterns used
+| Pattern | Where | Why |
+|---|---|---|
+| Plug-in / Adapter (Microkernel) | `AuthProvider` + `MicrosoftAuthProvider` | Adding a login provider is one new class; the core never changes |
+| Simple Factory | `AuthProviderFactory` | Picks the provider named in config and fails fast if it is unknown |
+| Facade | `AuthService` | The controller sees one simple API (`startLogin`, `completeLogin`) hiding provider, user and JWT steps |
+| Provider-neutral DTO | `VerifiedIdentity` | Every provider returns the same shape, so `UserService` never knows which provider was used |
+| Repository | `UserRepository`, `AuthIdentityRepository` | Database access behind interfaces (Spring Data JPA) |
 
 ## The adapter (how a provider plugs in)
 - `AuthProvider` is the contract every provider implements: `name()`, `buttonLabel()`, `buildAuthorizationUrl()` and `handleCallback()`. The last one returns a provider-neutral `VerifiedIdentity`.

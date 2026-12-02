@@ -1,0 +1,115 @@
+\documentclass[tikz,border=14pt]{standalone}
+\input{pstyle}
+\begin{document}
+\begin{tikzpicture}
+
+% ================= Rich Domain Model + State Machine (top-left) =================
+\cls{lsvc}{4.5,0}{6.6cm}{ListingService}{%
+- listings: ListingRepository\\
++ create(owner, details): UUID\\
++ edit / markSold / relist / remove\\
++ requireEditable(id, userId): Listing}
+
+\cls{listing}{14,0}{6.4cm}{Listing}{%
+- ownerId, title, price, status\\
++ edit(userId, details)\\
++ markSold(userId)\\
++ relist(userId)\\
++ remove(userId)\\
+- requireOwner(userId)\\
+- moveTo(next: ListingStatus)}
+
+\ifc{status}{23.5,0}{6.2cm}{enumeration}{ListingStatus}{%
+ACTIVE, SOLD, REMOVED\\
+- allowedNext: Set<ListingStatus>\\
++ canMoveTo(next): boolean}
+
+\draw[uses] (lsvc.east |- listing.text split) ++(0,-0.9) coordinate (a) -- node[lbl, above=1pt] {calls} (a -| listing.west);
+\draw[uses] ($(listing.east |- status.text split)+(0,-0.5)$) -- node[lbl, above=1pt] {checks} ($(status.west |- status.text split)+(0,-0.5)$);
+
+\node[tag] at (14,1.3) {Rich Domain Model};
+\node[tag] at (23.5,1.3) {State Machine};
+
+% ================= Strategy + Registry (media, middle) =================
+\cls{msvc}{4.5,-7.8}{6.6cm}{MediaService}{%
++ requestUpload(listingId, userId, req)\\
++ confirm(listingId, mediaId, userId)\\
++ delete(listingId, mediaId, userId)\\
++ viewUrls(listingId): List<MediaView>}
+
+\cls{reg}{14,-7.8}{6.4cm}{MediaPolicyRegistry}{%
+- policies: Map<MediaType, MediaPolicy>\\
++ forType(type): MediaPolicy}
+
+\ifc{pol}{23.5,-7.8}{6.2cm}{interface}{MediaPolicy}{%
++ type(): MediaType\\
++ maxBytes(): long\\
++ validate(req, existingMedia)}
+
+\cls{img}{20.6,-13.4}{4.4cm}{ImagePolicy}{\ctr{\textit{≤ 5 MB, max 5}\\\textit{jpg / png / webp}}}
+\cls{vid}{26.4,-13.4}{4.4cm}{VideoPolicy}{\ctr{\textit{≤ 50 MB, max 1}\\\textit{mp4 / webm}}}
+
+\draw[uses] (msvc.east |- reg.text split) ++(0,-0.45) coordinate (b) -- node[lbl, above=1pt] {uses} (b -| reg.west);
+\draw[agg] (reg.east |- pol.text split) ++(0,-0.45) coordinate (c) -- node[lbl, above=1pt] {picks 1 of *} (c -| pol.west);
+\coordinate (pbus) at ($(pol.south)+(0,-1.2)$);
+\draw[line width=0.7pt, dashed, draw=ln] (img.north) |- (pbus) -| (vid.north);
+\draw[real] (pbus) -- (pol.south);
+\draw[uses] (msvc.north) -- node[lbl, right=2pt, align=left] {owner + ACTIVE\\check} (msvc.north |- lsvc.south);
+
+\node[tag] at (14,-12.4) {Strategy + Registry};
+
+% ================= Ports & Adapters: storage (bottom-left) =================
+\ifc{stor}{4.5,-14.2}{6.6cm}{interface (port)}{MediaStorage}{%
++ presignUpload(key, type, maxBytes)\\
++ presignDownload(key): URL\\
++ stat(key): Optional<StoredObject>\\
++ delete(key)}
+
+\cls{minio}{4.5,-20.4}{6.6cm}{MinioMediaStorage}{\ctr{\textit{the only class that imports the MinIO SDK}}}
+
+\draw[uses] (msvc.south) -- node[lbl, right=2pt] {stores via} (stor.north);
+\draw[real] (minio.north) -- (stor.south);
+\node[tag] at (12.2,-19.9) {Ports \& Adapters};
+
+% ================= Browse: Ports & Adapters + Specification (right) =================
+\cls{bsvc}{35,0}{6.8cm}{BrowseService}{%
++ search(criteria, viewer, page)\\
++ details(id, viewer)\\
++ mine(userId, page)\\
++ summary(id) \hfill\textit{for chat}}
+
+\ifc{udir}{45,0}{6.2cm}{interface (port)}{UserDirectory}{%
++ namesOf(ids): Map<UUID, String>}
+
+\cls{audir}{45,-6.4}{6.2cm}{AuthServiceUserDirectory}{\ctr{\textit{GET auth /internal/users?ids=}}}
+
+\ifc{lsearch}{35,-7.4}{6.8cm}{interface (port)}{ListingSearch}{%
++ search(criteria, viewer, page): Page<Listing>}
+
+\cls{jpa}{35,-12.6}{6.8cm}{JpaListingSearch}{\ctr{\textit{v1: keyword match + filters}}}
+\fut{fts}{45,-12.6}{6.2cm}{FullTextListingSearch}{\ctr{\textit{v2: Postgres full-text + ranking}}}
+
+\cls{spec}{35,-17.6}{6.8cm}{ListingSpecifications}{%
++ isActive()\\
++ notOwnedBy(userId)\\
++ keyword(q)\\
++ inCategory(c) \;/\; hasCondition(c)\\
++ priceBetween(min, max)}
+
+\draw[uses] (bsvc.south) -- node[lbl, right=2pt] {searches via} (lsearch.north);
+\draw[uses] (bsvc.east |- udir.text split) ++(0,-0.4) coordinate (d) -- node[lbl, above=1pt] {names} (d -| udir.west);
+\draw[real] (audir.north) -- (udir.south);
+\draw[real] (jpa.north) -- (lsearch.south);
+\draw[real, draw=gray] (fts.north) |- ($(lsearch.east)+(0,-0.3)$);
+\draw[uses] (jpa.south) -- node[lbl, right=2pt, align=left] {combines with\\.and(...)} (spec.north);
+
+\node[tag] at (45,-3.6) {Ports \& Adapters};
+\node[tag] at (44,-20) {Specification};
+
+% ================= Cross-cutting (bottom-right) =================
+\cls{cur}{35,-23.2}{6.8cm}{CurrentUserArgumentResolver}{\ctr{\textit{@CurrentUser UUID userId}\\\textit{(from the X-User-Id header)}}}
+\cls{err}{45,-23.2}{6.2cm}{GlobalExceptionHandler}{\ctr{\textit{404 · 403 not owner}\\\textit{409 bad transition · 400 media rule}}}
+\node[tag] at (40,-26.6) {Cross-cutting (written once)};
+
+\end{tikzpicture}
+\end{document}
