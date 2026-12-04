@@ -1,0 +1,30 @@
+\usepackage{fontspec}
+\setsansfont{texgyreheros}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
+\renewcommand{\familydefault}{\sfdefault}
+\usetikzlibrary{shapes.multipart,arrows.meta,positioning,calc,fit,backgrounds}
+\definecolor{blu}{HTML}{4472C4}
+\definecolor{lblu}{HTML}{D9E1F2}
+\definecolor{tagbg}{HTML}{DEE6F3}
+\definecolor{tagfg}{HTML}{2F5597}
+\definecolor{ln}{HTML}{404040}
+\tikzset{
+  pc/.style={rectangle split, rectangle split parts=2, draw=blu, line width=0.7pt,
+    rectangle split part fill={blu,white}, rectangle split part align={center,left},
+    anchor=north, font=\small, inner xsep=5pt, inner ysep=4pt},
+  pi/.style={pc, rectangle split part fill={lblu,white}},
+  pf/.style={pc, draw=gray, dashed, rectangle split part fill={gray!45,white}, text=gray!70!black},
+  tag/.style={fill=tagbg, text=tagfg, font=\bfseries, rounded corners=3pt, inner xsep=7pt, inner ysep=5pt},
+  uses/.style={-{Stealth[length=7pt]}, line width=0.7pt, draw=ln},
+  dep/.style={-{Stealth[length=7pt]}, line width=0.7pt, dashed, draw=ln},
+  real/.style={-{Triangle[open,length=11pt,width=11pt]}, line width=0.7pt, dashed, draw=ln},
+  agg/.style={{Diamond[open,length=12pt,width=8pt]}-{Stealth[length=7pt]}, line width=0.7pt, draw=ln},
+  comp/.style={{Diamond[length=12pt,width=8pt]}-{Stealth[length=7pt]}, line width=0.7pt, draw=ln},
+  lbl/.style={font=\small, fill=white, inner sep=1.5pt},
+}
+% \cls[opts]{id}{pos}{width}{Name}{body}
+\newcommand{\cls}[6][]{\node[pc,text width=#4,#1] (#2) at (#3) {\centering\textcolor{white}{\textbf{#5}}\par\nodepart{second}\raggedright #6\par};}
+% \ifc[opts]{id}{pos}{width}{stereotype}{Name}{body}
+\newcommand{\ifc}[7][]{\node[pi,text width=#4,#1] (#2) at (#3) {\centering{\scriptsize«#5»}\\\textbf{#6}\par\nodepart{second}\raggedright #7\par};}
+\newcommand{\fut}[6][]{\node[pf,text width=#4,#1] (#2) at (#3) {\centering\textbf{#5}\\{\scriptsize(future)}\par\nodepart{second}\raggedright #6\par};}
+
+\newcommand{\ctr}[1]{\centering #1\par}
