@@ -62,7 +62,7 @@
 
 \title{\color{navy}\textbf{OnCampus Deals}\\[4pt]\large Software Application Architecture and Data Management (v1)}
 \author{SPE Course Project}
-\date{November 2026}
+\date{November 2026 \textperiodcentered{} updated December 2026}
 
 % ================================================================ document
 \begin{document}
@@ -108,9 +108,11 @@ A05 & Chat Service        & M07 Chat Management, M08 Real-time Messaging     & E
 \label{tab:apps}
 \end{table}
 
-\paragraph{Technology note.} The concrete programming languages and frameworks are not fixed yet.
-Where a technology is named (PostgreSQL, MinIO, Redis, Nginx), it is the recommended choice for that
-role; framework names are given only as examples.
+\paragraph{Technology choices.} Backend services are written in Java with Spring Boot (the gateway
+uses Spring Cloud Gateway); the frontend is a React + TypeScript single-page application built with
+Vite. Storage: PostgreSQL, MinIO and Redis. The detailed software design of every application (class
+diagrams, design patterns, flows) is in \texttt{docs/software design/<application>/}; this document
+stays at the architecture level.
 
 % ---------------------------------------------------------------------------
 \section{System-Level Architecture}
@@ -139,11 +141,11 @@ is the only entry point from outside the cluster.
   \node[db] (chatdb) at (4.3,-9.0) {chat\_db\\(PostgreSQL)};
   \node[db,draw=red!50!black,fill=red!10] (redis) at (6.7,-9.0) {Redis\\(pub/sub)};
 
-  \draw[arr] (browser) -- node[lbl,above,sloped]{loads app} (fe);
-  \draw[darr] (browser) -- node[lbl,right]{HTTPS REST + WebSocket} (gw);
+  \draw[arr] (gw) -- node[lbl,above,sloped]{/** app files} (fe);
+  \draw[darr] (browser) -- node[lbl,right]{HTTPS: app, REST, WebSocket} (gw);
   \draw[arr] (gw.south) -- node[lbl,above,sloped]{/api/auth} (auth.north);
-  \draw[arr] (gw) -- node[lbl,right,pos=0.72]{/api/listings, /api/media} (mkt);
-  \draw[arr] (gw.south) -- node[lbl,above,sloped,pos=0.6]{/api/chats, /ws/chat} (chat.north);
+  \draw[arr] (gw) -- node[lbl,right,pos=0.72]{/api/listings} (mkt);
+  \draw[arr] (gw.south) -- node[lbl,above,sloped,pos=0.6]{/api/chats, /ws/chats} (chat.north);
 
   \draw[dashedarr] (mkt.west) -- node[lbl,above]{names} (auth.east);
   \draw[dashedarr] (chat.west) -- node[lbl,above]{listing status} (mkt.east);
@@ -156,7 +158,7 @@ is the only entry point from outside the cluster.
   \draw[arr] (chat) -- (redis);
 
   \begin{scope}[on background layer]
-    \node[group,fit=(gw)(auth)(mkt)(chat)(authdb)(redis),label={[font=\small\bfseries,text=gray]below:Kubernetes cluster (private network)}] {};
+    \node[group,fit=(fe)(gw)(auth)(mkt)(chat)(authdb)(redis),label={[font=\small\bfseries,text=gray]below:Kubernetes cluster (private network)}] {};
   \end{scope}
 \end{tikzpicture}
 \caption{System overview. Solid arrows: client traffic and data access. Dashed arrows: internal service-to-service REST calls.}
@@ -174,9 +176,10 @@ is the only entry point from outside the cluster.
   \item \textbf{Pluggable authentication stays isolated.} Sign-in uses the institute's Microsoft
         accounts through a replaceable adapter. Adding another provider (for example Google) or
         changing the Microsoft settings only changes A03. No other application is rebuilt.
-  \item \textbf{Fits the DevOps goals of the course.} One CI/CD pipeline, Docker image and Kubernetes
-        manifest per application makes building, testing, rolling updates and autoscaling directly
-        demonstrable.
+  \item \textbf{Fits the DevOps goals of the course.} One Docker image and Kubernetes manifest per
+        application, and one Jenkins pipeline whose per-application stages run only when that
+        application's folder changed, make independent building, testing, rolling updates and
+        autoscaling directly demonstrable.
   \item \textbf{Right-sized.} Listing, Media and Browse are combined into one service because they
         share data and the same request/response behaviour; only Chat, whose behaviour is
         fundamentally different, is split out. This keeps the number of services (three backend
@@ -192,12 +195,13 @@ is the only entry point from outside the cluster.
 \toprule
 \textbf{From} & \textbf{To} & \textbf{Mechanism} & \textbf{Purpose} \\
 \midrule
-Browser & A01 & HTTPS (static files) & Load the single-page application \\
-Browser & A02 & HTTPS REST + WebSocket & All API calls and live chat \\
+Browser & A02 & HTTPS REST + WebSocket & The app itself, all API calls and live chat (one origin) \\
+A02 & A01 & HTTP (internal) & Serve the app's static files \\
+Browser & MinIO & HTTPS (pre-signed URLs) & Upload and view images/videos directly \\
 A02 & A03 / A04 / A05 & HTTP (internal) & Routed requests with \texttt{X-User-Id}, \texttt{X-User-Role} headers \\
 A02 & A03 & HTTP (internal) & Fetch the JWT verification public key (cached) \\
 A04 & A03 & HTTP (internal) & Batch lookup of seller display names \\
-A05 & A04 & HTTP (internal) & Listing owner, title and status \\
+A05 & A04 & HTTP (internal) & Batch of listing summaries (owner, title, status, thumbnail), cached 15 s \\
 A05 & A03 & HTTP (internal) & Batch lookup of participant display names \\
 A05 & A05 & Redis pub/sub & Deliver messages between Chat Service replicas \\
 \bottomrule
@@ -229,8 +233,8 @@ separate servers later without code changes.
 
 \subsection{Recommended Style: Layered, Component-Based Single-Page Application}
 
-The frontend is a single-page application (for example React) structured in three layers. Each layer
-only calls the layer directly below it.
+The frontend is a React single-page application structured in three layers, and split by feature
+(auth, listings, browse, chat) inside each layer. Each layer only calls the layer directly below it.
 
 \begin{figure}[H]
 \centering
@@ -238,9 +242,9 @@ only calls the layer directly below it.
   \node[layer=appfill] (l1) at (0,0)     {\textbf{Presentation layer} -- pages and UI components\\
      \footnotesize Sign-in, Browse, Listing Details, Create/Edit Listing, My Listings, My Chats, Chat Window};
   \node[layer=svcfill] (l2) at (0,-1.5)  {\textbf{State layer} -- application state and hooks\\
-     \footnotesize current user and token, auth config, listings cache, open chats and unread messages};
+     \footnotesize current user (from \texttt{/api/auth/me}), server-data cache, live chat connection};
   \node[layer=dbfill]  (l3) at (0,-3.0)  {\textbf{Service layer} -- API clients\\
-     \footnotesize REST client (adds the JWT to every request), WebSocket client (connect, send, reconnect)};
+     \footnotesize REST client (sends the session cookie, one error format), WebSocket client (connect, send, reconnect)};
   \node[box=extfill,minimum width=4cm] (gw) at (0,-4.7) {A02 API Gateway};
   \draw[arr] (l1) -- (l2);
   \draw[arr] (l2) -- (l3);
@@ -275,8 +279,8 @@ only calls the layer directly below it.
 \texttt{/} & Browse with search box and category filter & F10, F11 \\
 \texttt{/listings/:id} & Listing details, ``Chat with seller'' button & F12, F13 \\
 \texttt{/sell}, \texttt{/listings/:id/edit} & Create / edit listing with media upload & F04--F06 \\
-\texttt{/my-listings} & My Listings: edit, mark as sold, remove & F07--F09 \\
-\texttt{/chats}, \texttt{/chats/:id} & My Chats and the live chat window & F14--F16 \\
+\texttt{/my-listings} & My Listings: edit, mark as sold, relist, remove & F07--F09 \\
+\texttt{/chats}, \texttt{/chats/:chatId} & My Chats and the live chat window & F14--F16 \\
 \bottomrule
 \end{tabularx}
 \caption{Frontend routes.}
@@ -284,25 +288,26 @@ only calls the layer directly below it.
 
 \begin{itemize}
   \item \textbf{Sign-in:} the button sends the browser to \texttt{/api/auth/login}, which redirects
-        to Microsoft. After the student signs in, the Auth Service redirects back to the app with a
-        refresh token in an HttpOnly cookie. On every app load the frontend calls
-        \texttt{POST /api/auth/refresh} (the cookie is sent automatically) to get a short-lived access
-        token. If that fails, the user is sent to \texttt{/login}. No token ever appears in a URL.
-  \item \textbf{Logout (F03)} calls the logout endpoint and discards the access token from memory.
+        to Microsoft. After the student signs in, the Auth Service sets the session JWT in an
+        \texttt{HttpOnly} cookie and redirects back to the app. JavaScript never sees the token; the
+        browser sends the cookie with every request. On load the app calls \texttt{GET /api/auth/me};
+        a 401 sends the user to \texttt{/login}. No token ever appears in a URL.
+  \item \textbf{Logout (F03)} calls \texttt{POST /api/auth/logout}, which clears the cookie.
   \item One WebSocket connection is opened after login and shared by all chat views. On
         disconnect it reconnects automatically and reloads the open chat's history.
   \item Media uploads show progress and enforce the limits (5 images of 5 MB, 1 video of about
         50 MB) on the client for fast feedback. The server enforces them again.
-  \item The gateway URL is injected at deploy time (environment configuration), not hard-coded.
+  \item The app is served through the gateway, so it calls the API with relative paths
+        (\texttt{/api/...}); no gateway URL is configured and no CORS setup is needed.
 \end{itemize}
 
 \subsection{Data Management Strategy}
 
 \begin{decision}{Decision: no server-side database; temporary client-side state only}
 The frontend stores no business data permanently. All data is fetched from the backend through the
-gateway. The browser keeps only session state: the access token (in memory only), the logged-in
-user's basic profile, and short-lived caches of pages already loaded. The refresh token lives in an
-HttpOnly cookie that JavaScript cannot read, which protects it from cross-site scripting.
+gateway. The browser keeps only session state: the logged-in user's basic profile and short-lived
+caches of pages already loaded. The session JWT lives in an \texttt{HttpOnly} cookie that
+JavaScript cannot read, which protects it from cross-site scripting.
 \end{decision}
 
 The frontend container is therefore \textbf{stateless}: any replica can serve any user, and replicas
@@ -321,18 +326,17 @@ to the right service.
 \centering
 \begin{tikzpicture}[node distance=0.35cm]
   \node[box=extfill,minimum width=1.6cm] (in) {Request};
-  \node[box,right=of in,minimum width=1.6cm] (f1) {CORS};
-  \node[box,right=of f1,minimum width=1.6cm] (f2) {Rate\\limit};
-  \node[box,right=of f2,minimum width=1.6cm] (f3) {JWT\\verify};
-  \node[box,right=of f3,minimum width=1.6cm] (f4) {Identity\\headers};
-  \node[box,right=of f4,minimum width=1.6cm] (f5) {Log};
+  \node[box,right=of in,minimum width=1.6cm] (f1) {Request\\id};
+  \node[box,right=of f1,minimum width=1.6cm] (f2) {Access\\log};
+  \node[box,right=of f2,minimum width=1.6cm] (f3) {Strip\\X-User-*};
+  \node[box,right=of f3,minimum width=1.6cm] (f4) {JWT verify\\(cookie)};
+  \node[box,right=of f4,minimum width=1.6cm] (f5) {Add\\identity};
   \node[box=svcfill,right=of f5,minimum width=1.6cm] (r) {Route};
   \draw[arr] (in) -- (f1); \draw[arr] (f1) -- (f2); \draw[arr] (f2) -- (f3);
   \draw[arr] (f3) -- (f4); \draw[arr] (f4) -- (f5); \draw[arr] (f5) -- (r);
-  \node[box=red!10,below=0.9cm of f3,minimum width=3.6cm] (rej) {Reject: 401 / 429};
-  \draw[dashedarr] (f2) |- (rej);
-  \draw[dashedarr] (f3) -- (rej);
-  \node[box=svcfill,above right=0.4cm and -0.3cm of r,minimum width=1.8cm] (s1) {A03};
+  \node[box=red!10,below=0.9cm of f4,minimum width=3.6cm] (rej) {Reject: 401 (JSON)};
+  \draw[dashedarr] (f4) -- (rej);
+  \node[box=svcfill,above right=0.4cm and -0.3cm of r,minimum width=1.8cm] (s1) {A03 / A01};
   \node[box=svcfill,right=0.5cm of r,minimum width=1.8cm] (s2) {A04};
   \node[box=svcfill,below right=0.4cm and -0.3cm of r,minimum width=1.8cm] (s3) {A05};
   \draw[arr] (r.north) |- (s1.west); \draw[arr] (r) -- (s2); \draw[arr] (r.south) |- (s3.west);
@@ -342,10 +346,11 @@ to the right service.
 
 \subsection{Justification}
 \begin{itemize}
-  \item \textbf{One concern per filter.} Each cross-cutting concern (CORS, rate limiting, token
-        verification, logging) is implemented and tested once, instead of in every service.
-  \item \textbf{Easy to extend.} New concerns (for example an admin-only check in a later version)
-        are added as a new filter without touching existing ones.
+  \item \textbf{One concern per filter.} Each cross-cutting concern (request ids, access logging,
+        header sanitising, token verification) is implemented and tested once, instead of in every
+        service.
+  \item \textbf{Easy to extend.} New concerns (for example rate limiting or an admin-only check in a
+        later version) are added as a new filter without touching existing ones.
   \item \textbf{Stateless and fast.} Filters keep no session data, so any number of gateway replicas
         can run behind the Kubernetes load balancer.
   \item Off-the-shelf gateways (for example Spring Cloud Gateway, Kong or an Nginx-based gateway)
@@ -357,46 +362,48 @@ to the right service.
 \begin{table}[H]
 \centering
 \small
-\begin{tabularx}{\textwidth}{@{}l l l X@{}}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4.6cm} l l X@{}}
 \toprule
 \textbf{Path prefix} & \textbf{Target} & \textbf{Auth required} & \textbf{Notes} \\
 \midrule
-\texttt{/api/auth/config, /login, /callback, /refresh} & A03 & No & Public: sign-in flow and token refresh \\
-\texttt{/api/auth/**} (others) & A03 & Yes & e.g.\ \texttt{/me}, \texttt{/logout} \\
-\texttt{/api/listings/**}, \texttt{/api/categories} & A04 & Yes & Listing and browse APIs \\
-\texttt{/api/media/**} & A04 & Yes & Upload and media URLs \\
-\texttt{/api/chats/**} & A05 & Yes & Chat list and history \\
-\texttt{/ws/chat} & A05 & Yes (at handshake) & WebSocket upgrade forwarded \\
-\texttt{/internal/**} & -- & -- & Never routed (blocked) \\
+\texttt{/api/auth/config}, \texttt{/login}, \texttt{/callback}, \texttt{/logout} & A03 & No & Public: sign-in flow \\
+\texttt{/api/auth/me} & A03 & Yes & Current user \\
+\texttt{/api/listings/**} & A04 & Yes & Listings, browse/search and media (\texttt{/api/listings/\{id\}/media}) \\
+\texttt{/api/chats/**} & A05 & Yes & Chat list, history, REST send \\
+\texttt{/ws/chats} & A05 & Yes (at handshake) & WebSocket upgrade forwarded \\
+\texttt{/**} (everything else) & A01 & No & The app's static files \\
+\texttt{/internal/**}, \texttt{/.well-known/**} & -- & -- & Never routed (service-to-service only) \\
 \bottomrule
 \end{tabularx}
 \caption{Gateway routing table.}
 \end{table}
 
 \begin{itemize}
-  \item \textbf{JWT verification:} the signature is checked with the Auth Service's public key
-        (fetched once and cached; refreshed if an unknown key id appears), and the expiry time is
-        checked. On success, the gateway removes any client-supplied \texttt{X-User-*} headers and
-        adds trusted \texttt{X-User-Id} and \texttt{X-User-Role} headers.
-  \item \textbf{Rate limiting:} per user (or per IP for public endpoints), with a stricter limit on
-        the public sign-in and refresh endpoints to block abuse.
-  \item \textbf{Upload size:} the request body limit is raised only for \texttt{/api/media/**}
-        to allow videos (about 50 MB).
-  \item \textbf{Logging:} one structured (JSON) log line per request with method, path, status,
-        latency and userId, ready for the ELK stack.
+  \item \textbf{JWT verification:} the token is read from the session cookie. Its signature is
+        checked with the Auth Service's public key (fetched once and cached; refreshed if an unknown
+        key id appears), and the expiry time is checked. Every path under \texttt{/api} and
+        \texttt{/ws} needs a valid token unless it is explicitly listed as public (fail-closed).
+  \item \textbf{Identity headers:} the gateway first removes any client-supplied \texttt{X-User-*}
+        headers, then adds trusted \texttt{X-User-Id} and \texttt{X-User-Role} headers.
+  \item \textbf{One error format:} 401, 404, 503 and 504 are always returned as the same JSON shape.
+  \item \textbf{No large uploads:} images and videos go from the browser straight to MinIO with
+        pre-signed URLs, so no special body-size limit is needed in the gateway.
+  \item \textbf{Rate limiting} is not in v1; it can be added later as one more filter.
+  \item \textbf{Logging:} a request id (\texttt{X-Request-Id}) is attached to every request and passed
+        to the services, and one structured (JSON) log line is written per request with method,
+        path, status, latency, userId and request id, ready for the ELK stack.
   \item It is the only application exposed outside the cluster (through the Kubernetes Ingress).
 \end{itemize}
 
 \subsection{Data Management Strategy}
 
 \begin{decision}{Decision: stateless, no database}
-The gateway owns no business data. It keeps only in-memory caches: the JWT public key and rate-limit
-counters. Losing them on restart is harmless.
+The gateway owns no business data. It keeps only an in-memory cache of the JWT public key. Losing it
+on restart is harmless.
 \end{decision}
 
-In v1 each gateway replica counts rate limits on its own, which is accurate enough. If exact
-cluster-wide limits are needed later, the counters can be moved to the Redis instance already used by
-the Chat Service.
+If rate limiting is added later, its counters can be kept in the Redis instance already used by the
+Chat Service, so the limits stay correct across gateway replicas.
 
 % ---------------------------------------------------------------------------
 \section{A03 -- Auth Service}
@@ -417,14 +424,14 @@ deployment, selected by configuration; in v1 it is \texttt{MicrosoftProvider}.
 \begin{figure}[H]
 \centering
 \begin{tikzpicture}
-  \node[layer=appfill,minimum width=12.6cm] (api) at (0,0) {\textbf{API layer} -- REST controllers: \texttt{/config}, \texttt{/login}, \texttt{/callback}, \texttt{/refresh}, \texttt{/logout}, \texttt{/me}, \texttt{/internal/users}};
+  \node[layer=appfill,minimum width=12.6cm] (api) at (0,0) {\textbf{API layer} -- REST controllers: \texttt{/config}, \texttt{/login}, \texttt{/callback}, \texttt{/logout}, \texttt{/me}, \texttt{/internal/users}};
 
   \node[box=svcfill,minimum width=5.6cm,minimum height=2.6cm,align=left] (core) at (-3.3,-2.6)
     {\textbf{Core system (microkernel)}\\[2pt]
      \footnotesize -- Sign-in flow orchestration (state, nonce, PKCE)\\
      \footnotesize -- Identity $\rightarrow$ userId mapping and\\
      \footnotesize \phantom{-- }first sign-in provisioning (M02)\\
-     \footnotesize -- Token issuing, refresh and logout\\
+     \footnotesize -- Session token (JWT cookie) and logout\\
      \footnotesize -- Provider registry (reads \texttt{AUTH\_PROVIDER})};
 
   \node[box=extfill,minimum width=3.6cm] (iface) at (3.6,-1.6) {\texttt{<<interface>>}\\\textbf{AuthProvider}};
@@ -438,7 +445,7 @@ deployment, selected by configuration; in v1 it is \texttt{MicrosoftProvider}.
   \node[box=extfill,minimum width=3.4cm] (entra) at (1.7,-6.3) {Microsoft Entra ID\\\footnotesize (institute tenant)};
   \draw[darr] (ms) -- node[lbl,right]{OIDC} (entra);
 
-  \node[layer=dbfill,minimum width=5.6cm] (repo) at (-3.3,-5.3) {\textbf{Data access layer}\\\footnotesize \texttt{users}, \texttt{auth\_identities}, \texttt{refresh\_tokens}};
+  \node[layer=dbfill,minimum width=5.6cm] (repo) at (-3.3,-5.3) {\textbf{Data access layer}\\\footnotesize \texttt{users}, \texttt{auth\_identities}};
   \node[db] (db) at (-3.3,-7.2) {auth\_db (PostgreSQL)};
 
   \draw[arr] (api.south -| core) -- (core);
@@ -480,7 +487,7 @@ interface AuthProvider {
 }
 record VerifiedIdentity(String provider, String externalId, String email, String name) {}
 
-// Provider registry in the core (selected once at startup)
+// AuthProviderFactory in the core (selected once at startup)
 AuthProvider active = switch (config.get("AUTH_PROVIDER")) {
     case "microsoft" -> new MicrosoftProvider(tenantId, clientId,
                                             clientSecret, redirectUri);
@@ -489,7 +496,11 @@ AuthProvider active = switch (config.get("AUTH_PROVIDER")) {
 };
 \end{lstlisting}
 
-The listing is pseudo-code (Java-like); the actual language is chosen later.
+Simplified Java. In the implementation, \texttt{AuthProviderFactory} receives every
+\texttt{AuthProvider} bean from Spring and picks the one named by \texttt{AUTH\_PROVIDER}; an unknown name
+stops the service at startup. The state, nonce and PKCE verifier are kept between \texttt{/login} and
+\texttt{/callback} in a short-lived, HMAC-signed, \texttt{HttpOnly} login-state cookie, so any replica can
+finish the sign-in.
 
 \subsubsection*{Sign-in flow}
 
@@ -513,8 +524,7 @@ The listing is pseudo-code (Java-like); the actual language is chosen later.
   \draw[dashedarr] (6.6,-6.5) -- node[lbl,above]{VerifiedIdentity} (3.3,-6.5);
   \draw[arr] (3.3,-7.0) -- node[lbl,above,pos=0.7]{resolve, or create user on first sign-in} (13.2,-7.0);
   \draw[dashedarr] (13.2,-7.5) -- node[lbl,above,pos=0.7]{userId} (3.3,-7.5);
-  \draw[dashedarr] (3.3,-8.1) -- node[lbl,above]{cookie + 302 to app} (0,-8.1);
-  \draw[darr] (0,-8.8) -- node[lbl,above]{POST /refresh $\rightarrow$ access JWT} (3.3,-8.8);
+  \draw[dashedarr] (3.3,-8.1) -- node[lbl,above]{session cookie (JWT) + 302 to app} (0,-8.1);
 \end{tikzpicture}
 \caption{Sign-in sequence with the Microsoft adapter (OpenID Connect authorization code flow with PKCE). All browser requests to A03 pass through the API Gateway, which is omitted for clarity.}
 \end{figure}
@@ -542,6 +552,9 @@ only accounts from the institute can sign in.
 \texttt{MS\_CLIENT\_SECRET} & Client secret; stored as a Kubernetes Secret, never in the code or image \\
 \texttt{MS\_REDIRECT\_URI} & Public URL of \texttt{/api/auth/callback} registered in Entra \\
 \texttt{APP\_URL} & Frontend URL to return to after sign-in \\
+\texttt{JWT\_TTL} & Session token lifetime (default 24 hours) \\
+\texttt{JWT\_PRIVATE\_KEY}, \texttt{JWT\_PUBLIC\_KEY} & RSA key pair for signing tokens; Kubernetes Secret \\
+\texttt{STATE\_COOKIE\_SECRET} & HMAC key for the login-state cookie; Kubernetes Secret \\
 \bottomrule
 \end{tabularx}
 \caption{Auth Service configuration.}
@@ -561,30 +574,32 @@ registers it in the institute tenant and supplies these values; no code changes.
 \midrule
 \texttt{GET /api/auth/config} & M01-FN02 & Active provider name and button label \\
 \texttt{GET /api/auth/login} & M01-FN03 & Redirects the browser to Microsoft's sign-in page \\
-\texttt{GET /api/auth/callback} & M01-FN04--06, M02-FN01--03 & Completes sign-in, creates the user on first sign-in, sets the refresh cookie and redirects to the app \\
-\texttt{POST /api/auth/refresh} & M01-FN07 & New access token from the refresh cookie \\
-\texttt{POST /api/auth/logout} & M01-FN08 & Revokes the refresh token and clears the cookie \\
+\texttt{GET /api/auth/callback} & M01-FN04--06, M02-FN01--03 & Completes sign-in, creates the user on first sign-in, sets the session cookie and redirects to the app \\
+\texttt{POST /api/auth/logout} & M01-FN07 & Clears the session cookie \\
 \texttt{GET /api/auth/me} & M02-FN04 & Current user's profile \\
-\texttt{GET /.well-known/jwks.json} & M01-FN09 & Public key for the gateway (internal) \\
+\texttt{GET /.well-known/jwks.json} & M01-FN08 & Public key for the gateway (internal) \\
 \texttt{GET /internal/users?ids=...} & M02-FN05 & Display names for a batch of userIds \\
 \bottomrule
 \end{tabularx}
 \caption{Auth Service endpoints.}
 \end{table}
 
-\subsubsection*{Token design (proposed)}
+\subsubsection*{Token design}
 \begin{itemize}
   \item \textbf{Microsoft's tokens stay inside A03.} The ID token from Microsoft is used only to
         identify the student and is then discarded. The rest of the system uses OnCampus Deals' own
         tokens, so no service depends on Microsoft.
-  \item \textbf{Access token:} a JWT signed with RS256 (private key held only by A03), claims
-        \texttt{sub} = userId, \texttt{role} = \texttt{student}, short expiry (about 15 minutes). It
-        is returned by \texttt{/refresh} and kept in the frontend's memory. The gateway verifies it
-        with the public key, so no service ever calls A03 per request.
-  \item \textbf{Refresh token:} a random value, stored hashed in \texttt{auth\_db}, valid for a few
-        days, and sent to the browser only as an \texttt{HttpOnly}, \texttt{Secure},
-        \texttt{SameSite} cookie limited to \texttt{/api/auth}. \textbf{Logout} deletes it, so the
-        session cannot be extended; the current access token expires within minutes.
+  \item \textbf{Session token:} one JWT signed with RS256 (private key held only by A03), claims
+        \texttt{sub} = userId, \texttt{role} = \texttt{student}, valid for about 24 hours
+        (\texttt{JWT\_TTL}). It is sent to the browser only as an \texttt{HttpOnly}, \texttt{Secure},
+        \texttt{SameSite=Lax} cookie, so it is also sent automatically on the chat WebSocket
+        handshake. The gateway verifies it with the public key, so no service ever calls A03 per
+        request.
+  \item \textbf{No refresh token in v1.} Maximum security is not the goal of v1. When the token
+        expires the student signs in again; because the Microsoft session is usually still active,
+        this is close to one click. \textbf{Logout} clears the cookie; since JWTs are stateless, a
+        copied token would stay valid until it expires (at most 24 hours). Refresh tokens can be added
+        later without changing any other service.
 \end{itemize}
 
 \subsection{Data Management Strategy}
@@ -592,7 +607,7 @@ registers it in the institute tenant and supplies these values; no code changes.
 \begin{decision}{Decision: local relational database (PostgreSQL, \texttt{auth\_db}); no passwords stored}
 The Auth Service owns a private PostgreSQL database. No other service accesses it; they use
 \texttt{/internal/users} instead. Since Microsoft verifies credentials, \texttt{auth\_db} holds no
-passwords: only user profiles, links to Microsoft identities and refresh tokens.
+passwords and no tokens: only user profiles and links to Microsoft identities.
 \end{decision}
 
 \begin{table}[H]
@@ -604,7 +619,6 @@ passwords: only user profiles, links to Microsoft identities and refresh tokens.
 \midrule
 \texttt{users} & \texttt{user\_id} UUID PK, \texttt{name}, \texttt{email} \textbf{UNIQUE}, \texttt{role} (default \texttt{student}), \texttt{created\_at}, \texttt{last\_login\_at} \\
 \texttt{auth\_identities} & \texttt{id} PK, \texttt{provider} (\texttt{microsoft}), \texttt{external\_id} (Microsoft \texttt{oid}), \texttt{user\_id} FK $\rightarrow$ users, \texttt{created\_at}; \textbf{UNIQUE} (\texttt{provider}, \texttt{external\_id}) \\
-\texttt{refresh\_tokens} & \texttt{token\_hash} PK, \texttt{user\_id} FK $\rightarrow$ users, \texttt{expires\_at}, \texttt{created\_at} \\
 \bottomrule
 \end{tabularx}
 \caption{auth\_db schema.}
@@ -620,7 +634,7 @@ in one \textbf{transaction} on first sign-in (both or neither, even if the stude
 These are native strengths of a relational database; a NoSQL store would push these checks into
 application code.
 
-\textbf{Why local:} profiles and session tokens are personal and security-sensitive. Keeping them in a
+\textbf{Why local:} profiles and identity links are personal and security-sensitive. Keeping them in a
 database only the Auth Service can reach limits exposure, and lets the provider-specific table
 (\texttt{auth\_identities}) change without affecting any other service.
 
@@ -639,11 +653,11 @@ could be extracted into its own service later if needed.
 \begin{tikzpicture}
   \node[font=\small\bfseries] at (-4.3,0.8) {listing (M04)};
   \node[font=\small\bfseries] at (0,0.8)  {media (M05)};
-  \node[font=\small\bfseries] at (4.3,0.8)  {search (M06)};
+  \node[font=\small\bfseries] at (4.3,0.8)  {browse (M06)};
 
   \foreach \x/\k/\a/\b/\c in {-4.3/L/ListingController/ListingService/ListingRepository,
                            0/M/MediaController/MediaService/MediaRepository,
-                           4.3/B/BrowseController/BrowseService/SearchRepository} {
+                           4.3/B/BrowseController/BrowseService/ListingSearch} {
     \node[box=appfill,minimum width=3.2cm] (c\k) at (\x,0) {\a};
     \node[box=svcfill,minimum width=3.2cm] (s\k) at (\x,-1.4) {\b};
     \node[box=dbfill,minimum width=3.2cm]  (r\k) at (\x,-2.8) {\c};
@@ -687,21 +701,22 @@ could be extracted into its own service later if needed.
 \begin{table}[H]
 \centering
 \small
-\begin{tabularx}{\textwidth}{@{}l X l@{}}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{6.2cm} X l@{}}
 \toprule
 \textbf{Endpoint} & \textbf{Description} & \textbf{Features} \\
 \midrule
 \texttt{POST /api/listings} & Create listing (status ACTIVE) & F04 \\
-\texttt{PATCH /api/listings/\{id\}} & Edit listing (owner only) & F06 \\
+\texttt{PUT /api/listings/\{id\}} & Edit an ACTIVE listing (owner only) & F06 \\
 \texttt{POST /api/listings/\{id\}/sold} & Mark as sold (owner only) & F07 \\
+\texttt{POST /api/listings/\{id\}/relist} & SOLD back to ACTIVE (owner only) & F07 \\
 \texttt{DELETE /api/listings/\{id\}} & Remove: soft delete to REMOVED (owner only) & F08 \\
-\texttt{GET /api/listings/mine} & My Listings, all statuses & F09 \\
-\texttt{GET /api/listings?q=\&category=\&page=} & Browse / search / filter ACTIVE listings & F10, F11 \\
-\texttt{GET /api/listings/\{id\}} & Listing details with media and seller name & F12 \\
-\texttt{GET /api/categories} & Fixed category list & F04, F11 \\
-\texttt{POST /api/listings/\{id\}/media} & Upload one image or video (multipart) & F05 \\
-\texttt{DELETE /api/media/\{mediaId\}} & Delete a media file (owner only) & F06 \\
-\texttt{GET /internal/listings/\{id\}} & Owner, title, status for the Chat Service & F13, F16 \\
+\texttt{GET /api/listings/mine} & My Listings (ACTIVE and SOLD) & F09 \\
+\texttt{GET /api/listings?q=\&category=} \texttt{\&condition=\&minPrice=} \texttt{\&maxPrice=\&sort=\&page=} & Browse / search / filter ACTIVE listings of others & F10, F11 \\
+\texttt{GET /api/listings/\{id\}} & Listing details with media URLs and seller name & F12 \\
+\texttt{POST /api/listings/\{id\}/media} & Request an upload permit (pre-signed URL) & F05 \\
+\texttt{POST /api/listings/\{id\}/media/} \texttt{\{mediaId\}/confirm} & Confirm a finished upload & F05 \\
+\texttt{DELETE /api/listings/\{id\}/media/} \texttt{\{mediaId\}} & Delete a media file (owner only) & F06 \\
+\texttt{GET /internal/listings?ids=} & Batch listing summaries for the Chat Service & F13, F16 \\
 \bottomrule
 \end{tabularx}
 \caption{Marketplace Service endpoints.}
@@ -720,27 +735,35 @@ could be extracted into its own service later if needed.
   \draw[arr] (a) -- node[lbl,above,sloped]{mark as sold} (s);
   \draw[arr] (a) -- node[lbl,below,sloped]{remove} (r);
   \draw[arr] (s) -- node[lbl,right]{remove} (r);
+  \draw[arr] (s) to[bend right=35] node[lbl,above,sloped]{relist} (a);
 \end{tikzpicture}
-\caption{Listing states. Only ACTIVE listings appear in browse; chats on SOLD or REMOVED listings are read-only.}
+\caption{Listing states. Only ACTIVE listings appear in browse and can be edited; chats on SOLD or REMOVED listings are read-only. Relist reopens a SOLD listing; REMOVED is final.}
 \end{figure}
 
 \subsubsection*{Media upload flow}
 \begin{enumerate}
-  \item The owner uploads one file per request; the gateway allows a large body only on this route.
-  \item MediaService checks ownership and that the listing is ACTIVE, then validates the file type
-        (JPEG/PNG/WebP or MP4/WebM), size (5 MB / about 50 MB), count (max 5 images, 1 video) and
-        video duration (about 1 minute).
-  \item The file is stored in MinIO under a generated key
-        (\texttt{listings/\{listingId\}/\{uuid\}.\{ext\}}); only its metadata goes into PostgreSQL.
-  \item To display media, the service returns time-limited \textbf{pre-signed URLs}, so browsers
-        download files directly from MinIO and large videos never pass through the service.
+  \item \textbf{Permit:} the browser asks to upload one file (type, size). MediaService checks ownership
+        and that the listing is ACTIVE, validates type (JPEG/PNG/WebP or MP4/WebM), size (5 MB / about
+        50 MB) and count (max 5 images, 1 video), saves a \texttt{PENDING} record and returns a
+        \textbf{pre-signed upload URL} valid for 10 minutes and limited to the declared size.
+  \item \textbf{Upload:} the browser sends the file directly to MinIO with that URL. Large videos never
+        pass through the gateway or the service. (MinIO is exposed through the Kubernetes Ingress on
+        its own host only for these pre-signed URLs.)
+  \item \textbf{Confirm:} MediaService checks the real size and type of the stored object
+        (object key \nolinkurl{listings/<listingId>/<mediaId>}); the record becomes \texttt{READY}, or the
+        file and record are deleted.
+  \item \textbf{Display:} the service returns short-lived pre-signed \emph{download} URLs, so browsers
+        load media directly from MinIO. An hourly job deletes \texttt{PENDING} uploads older than an
+        hour. The about-one-minute video length is checked in the browser.
 \end{enumerate}
 
 \subsubsection*{Search}
-For v1 scale (hundreds to a few thousand listings), PostgreSQL's built-in full-text search on title
-and description plus an index on (\texttt{status}, \texttt{category}, \texttt{created\_at}) is enough.
-Results are paginated (20 per page) and exclude the requesting user's own listings. A dedicated
-search engine (for example Elasticsearch) is unnecessary at this size.
+For v1 scale (hundreds to a few thousand listings), a simple keyword match on title and description
+plus optional filters (category, condition, price range) is enough. The filters are combined as
+independent JPA Specifications, and the search sits behind a \texttt{ListingSearch} interface: v2 can
+switch to PostgreSQL full-text search with relevance ranking by adding one class, with no new
+infrastructure. Results are paginated (20 per page), sorted by newest or price, and exclude the
+requesting user's own listings.
 
 \subsubsection*{Seller names}
 Browse pages show seller names, which belong to the Auth Service. In v1, BrowseService makes
@@ -763,7 +786,7 @@ object store. This is \emph{polyglot persistence}: each kind of data goes in the
 \textbf{Table} & \textbf{Columns and constraints} \\
 \midrule
 \texttt{listings} & \texttt{listing\_id} UUID PK, \texttt{owner\_id} UUID (userId from A03, no FK), \texttt{title}, \texttt{description}, \texttt{price} (non-negative), \texttt{category}, \texttt{condition} (new / like\_new / used), \texttt{status} (ACTIVE / SOLD / REMOVED), \texttt{created\_at}, \texttt{updated\_at}; indexes on (\texttt{status}, \texttt{category}, \texttt{created\_at}), \texttt{owner\_id}, full-text on title + description \\
-\texttt{listing\_media} & \texttt{media\_id} UUID PK, \texttt{listing\_id} FK $\rightarrow$ listings, \texttt{type} (IMAGE / VIDEO), \texttt{object\_key}, \texttt{content\_type}, \texttt{size\_bytes}, \texttt{position} (0 = cover), \texttt{created\_at} \\
+\texttt{listing\_media} & \texttt{media\_id} UUID PK, \texttt{listing\_id} FK $\rightarrow$ listings, \texttt{type} (IMAGE / VIDEO), \texttt{object\_key}, \texttt{content\_type}, \texttt{size\_bytes}, \texttt{status} (PENDING / READY), \texttt{position} (0 = cover), \texttt{created\_at} \\
 \bottomrule
 \end{tabularx}
 \caption{marketplace\_db schema.}
@@ -778,8 +801,8 @@ backups and slow queries. Object storage is cheap, scales independently and serv
 browsers through pre-signed URLs. MinIO runs inside the cluster for the course project and can be
 swapped for a cloud S3 bucket by changing configuration only.
 
-\textbf{Why local:} listings are owned by this service alone. The Chat Service needs only three fields
-(owner, title, status) and gets them through \texttt{/internal/listings/\{id\}}.
+\textbf{Why local:} listings are owned by this service alone. The Chat Service needs only a few fields
+(owner, title, status, thumbnail) and gets them in batches through \texttt{/internal/listings?ids=}.
 
 % ---------------------------------------------------------------------------
 \section{A05 -- Chat Service}
@@ -847,9 +870,11 @@ parts:
 \textbf{Endpoint} & \textbf{Description} & \textbf{Features} \\
 \midrule
 \texttt{POST /api/chats} \{listingId\} & Open the chat for (listing, buyer), creating it if new; rejected for the owner or a non-ACTIVE listing & F13 \\
-\texttt{GET /api/chats} & My Chats: listing title, other person's name, last message, read-only flag & F15, F16 \\
+\texttt{GET /api/chats} & My Chats: listing title, thumbnail and status, other person's name, last message & F15, F16 \\
+\texttt{GET /api/chats/\{id\}} & Chat header: listing summary, other person, \texttt{canSend} & F16 \\
 \texttt{GET /api/chats/\{id\}/messages?before=} & Message history, newest page first & F15 \\
-\texttt{WS /ws/chat} & WebSocket connection, JWT checked at handshake & F14 \\
+\texttt{POST /api/chats/\{id\}/messages} & Send without WebSocket (fallback, tests) & F14 \\
+\texttt{WS /ws/chats} & One WebSocket per browser tab, JWT (cookie) checked at handshake by the gateway & F14 \\
 \bottomrule
 \end{tabularx}
 \caption{Chat Service endpoints.}
@@ -863,11 +888,9 @@ parts:
 \toprule
 \textbf{Event} & \textbf{Direction} & \textbf{Payload and meaning} \\
 \midrule
-\texttt{send\_message} & client $\rightarrow$ server & \texttt{chatId}, \texttt{text}, \texttt{clientMsgId} (to match the acknowledgement) \\
-\texttt{message\_ack} & server $\rightarrow$ sender & \texttt{clientMsgId}, \texttt{messageId}, \texttt{sentAt}: the message was saved \\
-\texttt{new\_message} & server $\rightarrow$ participants & \texttt{chatId}, \texttt{messageId}, \texttt{senderId}, \texttt{text}, \texttt{sentAt} \\
-\texttt{chat\_closed} & server $\rightarrow$ participants & \texttt{chatId}: listing sold or removed, chat is now read-only \\
-\texttt{error} & server $\rightarrow$ sender & \texttt{code} (NOT\_PARTICIPANT, CHAT\_READ\_ONLY, INVALID), \texttt{clientMsgId} \\
+\texttt{SEND} & client $\rightarrow$ server & \texttt{chatId}, \texttt{text}, \texttt{clientMessageId} \\
+\texttt{MESSAGE} & server $\rightarrow$ both participants & \texttt{chatId} and the saved message (\texttt{id}, \texttt{senderId}, \texttt{text}, \texttt{createdAt}). The sender's copy carries its \texttt{clientMessageId}, which acts as the acknowledgement \\
+\texttt{ERROR} & server $\rightarrow$ sender & \texttt{code} (CHAT\_CLOSED, NOT\_PARTICIPANT, INVALID), \texttt{clientMessageId} \\
 \bottomrule
 \end{tabularx}
 \caption{WebSocket event types.}
@@ -878,8 +901,10 @@ parts:
   \item \textbf{Save first, then deliver.} A message is published to Redis only after it is stored in
         PostgreSQL, so a delivered message is never lost.
   \item \textbf{Writable check:} before saving, the service checks the listing status with the
-        Marketplace Service, caching the answer for a short time (for example 30 seconds) to avoid a
-        call per message.
+        Marketplace Service, caching the answer for 15 seconds to avoid a call per message. Read-only
+        is derived from the listing's current status, so a relisted item's chats reopen by themselves.
+  \item \textbf{New frame types} (for example ``is typing'') are added as one new handler class; the
+        WebSocket endpoint looks up a handler by the frame's \texttt{type}.
   \item \textbf{Reconnect:} Redis pub/sub does not store events. A client that was offline simply
         reloads history over REST when it reconnects, and PostgreSQL remains the source of truth.
   \item \textbf{One chat per (listing, buyer)}, and the owner can never be the buyer.
@@ -899,8 +924,8 @@ only to pass events between replicas; it stores nothing that cannot be lost.
 \toprule
 \textbf{Table} & \textbf{Columns and constraints} \\
 \midrule
-\texttt{chats} & \texttt{chat\_id} UUID PK, \texttt{listing\_id}, \texttt{seller\_id}, \texttt{buyer\_id} (ids from other services, no FK), \texttt{listing\_title} (copy for My Chats), \texttt{created\_at}, \texttt{last\_message\_at}; \textbf{UNIQUE} (\texttt{listing\_id}, \texttt{buyer\_id}); CHECK \texttt{buyer\_id} $\neq$ \texttt{seller\_id} \\
-\texttt{messages} & \texttt{message\_id} UUID PK, \texttt{chat\_id} FK $\rightarrow$ chats, \texttt{sender\_id}, \texttt{text}, \texttt{sent\_at}; index on (\texttt{chat\_id}, \texttt{sent\_at}) \\
+\texttt{chats} & \texttt{chat\_id} UUID PK, \texttt{listing\_id}, \texttt{seller\_id}, \texttt{buyer\_id} (ids from other services, no FK), \texttt{created\_at}, \texttt{last\_message\_at}, \texttt{last\_message\_preview}; \textbf{UNIQUE} (\texttt{listing\_id}, \texttt{buyer\_id}); CHECK \texttt{buyer\_id} $\neq$ \texttt{seller\_id} \\
+\texttt{messages} & \texttt{message\_id} UUID PK, \texttt{chat\_id} FK $\rightarrow$ chats, \texttt{sender\_id}, \texttt{body} (1--2000 chars), \texttt{created\_at}; index on (\texttt{chat\_id}, \texttt{created\_at}) \\
 \bottomrule
 \end{tabularx}
 \caption{chat\_db schema.}
@@ -929,7 +954,7 @@ backups.
 \textbf{Application} & \textbf{Architecture style} & \textbf{Database} & \textbf{Data management} \\
 \midrule
 A01 Web Frontend & Layered component-based SPA & None & Stateless; temporary client state only \\
-A02 API Gateway & Pipes and Filters & None & Stateless; in-memory key and rate-limit caches \\
+A02 API Gateway & Pipes and Filters & None & Stateless; in-memory public-key cache \\
 A03 Auth Service & Microkernel + Layered & PostgreSQL & Local relational DB (\texttt{auth\_db}) \\
 A04 Marketplace Service & Layered (modular) & PostgreSQL + MinIO & Local relational DB (\texttt{marketplace\_db}) + object storage for files \\
 A05 Chat Service & Event-Driven + Layered & PostgreSQL + Redis & Local relational DB (\texttt{chat\_db}) + Redis pub/sub (non-persistent) \\

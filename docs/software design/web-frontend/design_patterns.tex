@@ -1,0 +1,111 @@
+\documentclass[tikz,border=14pt]{standalone}
+\input{pstyle}
+\begin{document}
+\begin{tikzpicture}
+\def\A{4.5}\def\B{14}\def\C{23.5}\def\D{33}\def\E{42.5}
+
+% ============ Layered + Facade + URL state ============
+\cls{bp}{\A,0}{6.4cm}{BrowsePage}{%
+\textit{page: layout only, no fetch calls}\\
++ render(criteria, results)}
+\cls{uls}{\B,0}{6.4cm}{useListingSearch}{%
++ (criteria) → \{data, isLoading, error\}\\
+\textit{React Query, cached per criteria}}
+\cls{bapi}{\C,0}{6.4cm}{browseApi}{%
++ search(criteria): Page<ListingCard>\\
++ details(id) \;/\; mine(page)}
+\cls{http}{\D,0}{6.4cm}{httpClient}{%
++ get / post / put / delete<T>(path, body)\\
+\textit{same-origin cookie, JSON in/out}\\
+\textit{error JSON → ApiError; 401 → /login}}
+\cls{aerr}{\E,0}{5.6cm}{ApiError}{%
+- status, code, message, requestId}
+
+\draw[uses] (bp.east |- uls.text split) ++(0,-0.4) coordinate (a1) -- node[lbl, above=1pt] {uses} (a1 -| uls.west);
+\draw[uses] (uls.east |- bapi.text split) ++(0,-0.4) coordinate (a2) -- node[lbl, above=1pt] {calls} (a2 -| bapi.west);
+\draw[uses] (bapi.east |- http.text split) ++(0,-0.4) coordinate (a3) -- (a3 -| http.west);
+\draw[dep] (http.east |- aerr.text split) ++(0,-0.3) coordinate (a4) -- node[lbl, above=1pt] {throws} (a4 -| aerr.west);
+
+\cls{usc}{\A,-5}{6.4cm}{useSearchCriteria}{%
++ () → [criteria, setCriteria]\\
+\textit{reads / writes ?q=\&category=\&page=}}
+\draw[uses] (bp.south) -- (usc.north);
+
+\node[tag] at (\B,1.4) {Layered: page → hook → api → http};
+\node[tag] at (\D,1.4) {Facade};
+\node[tag] at (\B,-6.4) {URL as state};
+
+% ============ Context provider + Guard ============
+\cls{ap}{\A,-11}{6.4cm}{AuthProvider}{%
+- user: CurrentUser | null\\
+- status: loading | in | out\\
++ logout()\\
+\textit{loads GET /api/auth/me once}}
+\cls{pr}{\B,-11}{6.4cm}{ProtectedRoute}{%
+\textit{loading → spinner}\\
+\textit{out → redirect /login}\\
+\textit{in → render the page}}
+\cls{lp}{\C,-11}{6.4cm}{LoginPage}{%
+\textit{button label from GET /api/auth/config}\\
+\textit{href = /api/auth/login}}
+\draw[uses] (pr.west |- ap.text split) ++(0,-0.4) coordinate (b1) -- node[lbl, above=1pt] {useAuth()} (b1 -| ap.east);
+\node[tag] at (\A,-9.6) {Provider (React Context)};
+\node[tag] at (\B,-9.6) {Guard};
+\node[tag] at (\C,-9.6) {Provider-neutral login};
+
+% ============ Strategy (media rules) ============
+\cls{umu}{\D,-11}{6.4cm}{useMediaUpload}{%
++ upload(file)\\
+\textit{1 permit → 2 POST to storage (progress)}\\
+\textit{→ 3 confirm}}
+\ifc{mr}{\E,-11}{5.6cm}{interface}{MediaRule}{%
++ accepts(file): boolean\\
++ validate(file, existing): Error[]}
+\cls{ir}{39.9,-16.6}{4.6cm}{ImageRule}{\ctr{\textit{≤ 5 MB, max 5}}}
+\cls{vr}{45.1,-16.6}{4.6cm}{VideoRule}{\ctr{\textit{≤ 50 MB, max 1, ≈ 1 min}}}
+\draw[uses] (umu.east |- mr.text split) ++(0,-0.4) coordinate (c1) -- node[lbl, above=1pt] {checks first} (c1 -| mr.west);
+\coordinate (mbus) at ($(mr.south)+(0,-1)$);
+\draw[line width=0.7pt, dashed, draw=ln] (ir.north) |- (mbus) -| (vr.north);
+\draw[real] (mbus) -- (mr.south);
+\node[tag] at (\D,-9.6) {Strategy (mirrors server policies)};
+
+% ============ Chat: Singleton + Observer + handler registry + optimistic ============
+\cls{ucm}{\A,-20}{6.4cm}{useChatMessages}{%
++ (chatId) → messages\\
+\textit{history (REST) + live frames}}
+\cls{usm}{\A,-25.4}{6.4cm}{useSendMessage}{%
++ send(text)\\
+\textit{shows "sending…" bubble at once,}\\
+\textit{matched later by clientMessageId}}
+\cls{cs}{\B,-20}{6.6cm}{ChatSocket}{%
+- ws: WebSocket \hfill\textit{one per tab}\\
++ subscribe(listener): unsubscribe\\
++ send(frame)\\
+\textit{auto-reconnect with backoff,}\\
+\textit{then refetch history}}
+\cls{fh}{\C,-20}{6.4cm}{frameHandlers}{%
+MESSAGE → add to chat + My Chats\\
+ERROR → mark bubble "failed"\\
+\textit{Record<FrameType, handler>}}
+\cls{qc}{\C,-25.4}{6.4cm}{queryClient}{\ctr{\textit{React Query cache: the UI re-renders}}\ctr{\textit{when a handler updates it}}}
+
+\draw[uses] (ucm.east |- cs.text split) ++(0,-0.4) coordinate (d1) -- node[lbl, above=1pt] {subscribe} (d1 -| cs.west);
+\draw[uses] (usm.east) -| node[lbl, pos=0.25, above=1pt] {send(SEND frame)} (cs.south);
+\draw[uses] (cs.east |- fh.text split) ++(0,-0.4) coordinate (d2) -- node[lbl, above=1pt] {dispatch} (d2 -| fh.west);
+\draw[uses] (fh.south) -- node[lbl, right=2pt] {setQueryData} (qc.north);
+\node[tag] at (\A,-18.6) {Observer};
+\node[tag] at (\B,-18.6) {Singleton};
+\node[tag] at (\C,-18.6) {Handler Registry};
+\node[tag] at (\A,-29.8) {Optimistic UI};
+
+% ============ Container / Presentational ============
+\cls{ldp}{\D,-22.4}{6.4cm}{ListingDetailsPage}{%
+\textit{container: fetches, decides actions}\\
++ onChat() → chatsApi.open() → /chats/:id}
+\cls{lv}{\E,-22.4}{5.6cm}{ListingView}{%
+\textit{presentational: props in,}\\
+\textit{JSX out, no fetching}}
+\draw[uses] (ldp.east |- lv.text split) ++(0,-0.4) coordinate (e1) -- node[lbl, above=1pt] {props} (e1 -| lv.west);
+\node[tag] at (37.75,-26.6) {Container / Presentational};
+\end{tikzpicture}
+\end{document}
