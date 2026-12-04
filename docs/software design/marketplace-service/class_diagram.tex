@@ -52,7 +52,7 @@
  - load(id): Listing \hfill // 404 if missing};
 
 \node[class, fill=ent] (le) at (20,0) {\st{Entity}\cname{Listing}\sub{table listings · rich domain object, no setters}
- \nodepart{second} - id: UUID \hfill PK\\- ownerId: UUID \hfill // from auth\\- title: String\\- description: String\\- price: BigDecimal \hfill // ≥ 0\\- category: Category\\- condition: Condition\\- status: ListingStatus\\- createdAt, updatedAt: Instant
+ \nodepart{second} - id: UUID \hfill PK\\- ownerId: UUID \hfill // from auth\\- title: String\\- description: String\\- price: BigDecimal \hfill // $\ge$ 0\\- category: Category\\- condition: Condition\\- status: ListingStatus\\- createdAt, updatedAt: Instant
  \nodepart{third} + create(ownerId, d): Listing \hfill «static»\\
  + edit(userId, d) \hfill // ACTIVE only\\
  + markSold(userId)\\
@@ -110,10 +110,10 @@
  + validate(req, existing: List<ListingMedia>)};
 
 \node[class=3.75cm, fill=prov] (img) at (30,-16.8) {\st{Component}\cname{ImagePolicy}
- \nodepart{second} ≤ 5 MB, max 5\\jpeg/png/webp
+ \nodepart{second} $\le$ 5 MB, max 5\\jpeg/png/webp
  \nodepart{third} \E};
 \node[class=3.75cm, fill=prov] (vid) at (34.25,-16.8) {\st{Component}\cname{VideoPolicy}
- \nodepart{second} ≤ 50 MB, max 1\\mp4/webm
+ \nodepart{second} $\le$ 50 MB, max 1\\mp4/webm
  \nodepart{third} \E};
 
 \node[class, fill=sec] (stor) at (10,-20.6) {\st{interface}\cname{MediaStorage}\sub{port: what the service needs from storage}
@@ -146,14 +146,14 @@
 
 \node[class, fill=ctrl] (ic) at (0,-35.6) {\st{RestController}\cname{InternalListingController}\sub{/internal/listings \;(cluster-only, used by chat)}
  \nodepart{second} - browseService: BrowseService
- \nodepart{third} + summary(id): ListingSummary \hfill GET /\{id\}};
+ \nodepart{third} + summaries(ids): List<ListingSummary> \hfill GET /?ids=...};
 
 \node[class, fill=svc] (bs) at (10,-30.0) {\st{Service}\cname{BrowseService}\sub{@Transactional(readOnly = true)}
  \nodepart{second} - search: ListingSearch\\- listings: ListingRepository\\- media: MediaService\\- users: UserDirectory
  \nodepart{third} + search(c: SearchCriteria, viewer, page): Page<ListingCard>\\
  + details(id, viewer): ListingDetailsView\\
  + mine(userId, page): Page<ListingCard>\\
- + summary(id): ListingSummary};
+ + summaries(ids): List<ListingSummary>};
 
 \node[class, fill=sec] (lsrch) at (20,-30.0) {\st{interface}\cname{ListingSearch}\sub{port: v1 simple, v2 ranked}
  \nodepart{second} \E

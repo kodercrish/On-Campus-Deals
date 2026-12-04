@@ -110,7 +110,7 @@ Viewing works the same way in reverse: short-lived **download** URLs, and the br
 | `POST /api/listings/{id}/media` | owner, ACTIVE | Request upload permit |
 | `POST /api/listings/{id}/media/{mediaId}/confirm` | owner | Confirm upload |
 | `DELETE /api/listings/{id}/media/{mediaId}` | owner, ACTIVE | Delete one photo/video (real delete) |
-| `GET /internal/listings/{id}` | chat-service only | Owner, title, status, thumbnail (also for REMOVED) |
+| `GET /internal/listings?ids=` | chat-service only | Batch: owner, title, status, thumbnail per listing (also for REMOVED) |
 
 The user is always taken from `X-User-Id` (set by the gateway) through `@CurrentUser`; it is never read from the request body.
 

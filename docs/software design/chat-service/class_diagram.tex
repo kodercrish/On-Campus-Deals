@@ -1,0 +1,244 @@
+\documentclass[tikz,border=12pt]{standalone}
+\usepackage{fontspec}
+\usetikzlibrary{shapes.multipart,arrows.meta,positioning,calc,fit,backgrounds}
+
+\definecolor{ctrl}{HTML}{DCEBFA}
+\definecolor{svc}{HTML}{DFF3E3}
+\definecolor{sec}{HTML}{FDEBD3}
+\definecolor{prov}{HTML}{EDE3F7}
+\definecolor{repo}{HTML}{FBE0E0}
+\definecolor{ent}{HTML}{FFF6CC}
+\definecolor{misc}{HTML}{ECEFF1}
+\definecolor{edge}{HTML}{37474F}
+
+\tikzset{
+  class/.style={rectangle split, rectangle split parts=3, draw=edge, thick,
+    anchor=north west, rectangle split part align={center,left,left},
+    font=\ttfamily\scriptsize, inner xsep=5pt, inner ysep=3.5pt, text width=#1},
+  class/.default=9cm,
+  future/.style={dashed, draw=gray, text=gray},
+  pkg/.style={draw=gray!70, rounded corners=6pt, dashed, inner sep=10pt},
+  pkglabel/.style={anchor=south west, font=\sffamily\bfseries\footnotesize, text=gray!80!black},
+  uses/.style={-{Stealth[length=7pt]}, thick, draw=edge},
+  dep/.style={-{Stealth[length=7pt]}, thick, dashed, draw=edge},
+  realizes/.style={-{Triangle[open,length=10pt,width=10pt]}, thick, dashed, draw=edge},
+  agg/.style={{Diamond[open,length=11pt,width=8pt]}-{Stealth[length=7pt]}, thick, draw=edge},
+  lbl/.style={font=\sffamily\scriptsize, fill=white, inner sep=1.5pt},
+}
+\newcommand{\cname}[2][]{{\sffamily\footnotesize #1\textbf{#2}}}
+\newcommand{\st}[1]{{\sffamily\scriptsize «#1»}\\}
+\newcommand{\sub}[1]{\\{\sffamily\scriptsize #1}}
+\newcommand{\E}{\hspace*{0pt}}
+
+\begin{document}
+\begin{tikzpicture}
+
+% ======================= chat (M07) =======================
+\node[class, fill=ctrl] (cc) at (0,0) {\st{RestController}\cname{ChatController}\sub{/api/chats}
+ \nodepart{second} - chatService: ChatService
+ \nodepart{third} + open(u, OpenChatRequest): ChatView \hfill POST /\\
+ + myChats(u, page): Page<ChatSummary> \hfill GET /\\
+ + get(chatId, u): ChatView \hfill GET /\{chatId\}\\
+ + history(chatId, u, before, limit) \hfill GET /\{chatId\}/messages\\
+ + send(chatId, u, SendMessageRequest) \hfill POST /\{chatId\}/messages\\
+ \hspace*{1em}// REST fallback when the WebSocket is down};
+
+\node[class, fill=svc] (cs) at (10,0) {\st{Service}\cname{ChatService}\sub{@Transactional; thin: load → call domain → save}
+ \nodepart{second} - chats: ChatRepository\\- messages: MessageRepository\\- listings: ListingDirectory\\- users: UserDirectory\\- broker: MessageBroker
+ \nodepart{third} + openOrGet(listingId, buyerId): ChatView \hfill // idempotent\\
+ + myChats(userId, page): Page<ChatSummary>\\
+ + getChat(chatId, userId): ChatView\\
+ + history(chatId, userId, before, limit): List<MessageView>\\
+ + sendMessage(chatId, senderId, text, clientMsgId)\\
+ \hspace*{1em}: MessageView \hfill // save, publish after commit\\
+ - load(chatId): Chat \hfill // 404 if missing};
+
+\node[class, fill=ent] (ch) at (20,0) {\st{Entity}\cname{Chat}\sub{table chats · rich domain object, no setters}
+ \nodepart{second} - id: UUID \hfill PK\\- listingId: UUID\\- buyerId: UUID\\- sellerId: UUID \hfill // listing owner\\- createdAt: Instant\\- lastMessageAt: Instant\\- lastMessagePreview: String \hfill // $\le$ 80 chars\\{\sffamily\scriptsize UNIQUE(listingId, buyerId) · CHECK buyer $\neq$ seller}
+ \nodepart{third} + start(listing, buyerId): Chat \hfill «static»\\
+ \hspace*{1em}// own listing or not ACTIVE → 409\\
+ + requireParticipant(userId) \hfill → 403\\
+ + post(senderId, text, listingStatus): Message\\
+ \hspace*{1em}// participant? listing ACTIVE? else → 409\\
+ + isOpen(listingStatus): boolean\\
+ + otherParty(userId): UUID};
+
+\node[class=8.6cm, fill=ent] (mt) at (30,0) {\st{value object}\cname{MessageText}\sub{@Embeddable, immutable}
+ \nodepart{second} - value: String
+ \nodepart{third} + of(raw): MessageText \hfill «static»\\
+ \hspace*{1em}// trim; 1–2000 chars, else → 400\\
+ + preview(): String \hfill // first 80 chars};
+
+\node[class=8.6cm, fill=ent] (me) at (30,-4.6) {\st{Entity}\cname{Message}\sub{table messages}
+ \nodepart{second} - id: UUID \hfill PK\\- chatId: UUID \hfill FK\\- senderId: UUID\\- body: MessageText\\- createdAt: Instant
+ \nodepart{third} \E};
+
+\node[class, fill=repo] (cr) at (0,-8.0) {\st{interface}\cname{ChatRepository}\sub{extends JpaRepository<Chat, UUID>}
+ \nodepart{second} \E
+ \nodepart{third} + findByListingIdAndBuyerId(listingId, buyerId)\\
+ + findMyChats(userId, page): Page<Chat>\\
+ \hspace*{1em}// buyer or seller, lastMessageAt desc};
+
+\node[class, fill=repo] (mr) at (10,-9.6) {\st{interface}\cname{MessageRepository}\sub{extends JpaRepository<Message, UUID>}
+ \nodepart{second} \E
+ \nodepart{third} + findPage(chatId, before, limit): List<Message>\\
+ \hspace*{1em}// keyset paging, newest first};
+
+% ======================= integration (ports & adapters) =======================
+\node[class, fill=sec] (ld) at (0,-17.4) {\st{interface}\cname{ListingDirectory}\sub{port: what chat needs to know about a listing}
+ \nodepart{second} \E
+ \nodepart{third} + summary(id): Optional<ListingSummary>\\
+ + summaries(ids): Map<UUID, ListingSummary>};
+
+\node[class, fill=sec] (cld) at (0,-22.0) {\st{Component, @Primary}\cname{CachingListingDirectory}\sub{decorator}
+ \nodepart{second} - inner: ListingDirectory\\- cache: Cache<UUID, ListingSummary> \hfill // 15 s
+ \nodepart{third} + summary(id) \;/\; summaries(ids)\\
+ \hspace*{1em}// hit → cached; miss → inner, then store};
+
+\node[class, fill=sec] (mlc) at (10,-22.0) {\st{Component}\cname{MarketplaceListingClient}\sub{adapter}
+ \nodepart{second} - http: RestClient
+ \nodepart{third} + summary(id) \;/\; summaries(ids)\\
+ \hspace*{1em}// GET marketplace /internal/listings?ids=\\
+ \hspace*{1em}// marketplace down → 503};
+
+\node[class, fill=sec] (ud) at (20,-17.4) {\st{interface}\cname{UserDirectory}\sub{port: names of the people chatting}
+ \nodepart{second} \E
+ \nodepart{third} + namesOf(ids: Set<UUID>): Map<UUID, String>};
+
+\node[class, fill=sec] (aud) at (20,-22.0) {\st{Component}\cname{AuthServiceUserDirectory}\sub{adapter}
+ \nodepart{second} - http: RestClient
+ \nodepart{third} // GET auth /internal/users?ids=\\// on failure: "Campus user"};
+
+\node[class=8.6cm, fill=prov] (mb) at (30,-17.4) {\st{interface}\cname{MessageBroker}\sub{port: fan-out across replicas}
+ \nodepart{second} \E
+ \nodepart{third} + publish(e: ChatEvent)\\
+ + subscribe(listener: Consumer<ChatEvent>)};
+
+\node[class=8.6cm, fill=prov] (rmb) at (30,-22.0) {\st{Component}\cname{RedisMessageBroker}\sub{adapter}
+ \nodepart{second} - redis: StringRedisTemplate\\- container: RedisMessageListenerContainer\\- CHANNEL = "chat-events"
+ \nodepart{third} + publish(e) \hfill // JSON → convertAndSend\\
+ + subscribe(listener)\\
+ \hspace*{1em}// fire-and-forget; the DB is the truth};
+
+% ======================= messaging (M08) =======================
+\node[class, fill=misc] (wcfg) at (0,-30.0) {\st{Configuration, @EnableWebSocket}\cname{ChatWebSocketConfig}
+ \nodepart{second} \E
+ \nodepart{third} + registerWebSocketHandlers(registry)\\
+ \hspace*{1em}// /ws/chats + UserHandshakeInterceptor};
+
+\node[class, fill=ctrl] (wsh) at (10,-30.0) {\st{Component}\cname{ChatWebSocketHandler}\sub{extends TextWebSocketHandler}
+ \nodepart{second} - registry: SessionRegistry\\- dispatcher: FrameDispatcher
+ \nodepart{third} + afterConnectionEstablished(s) \hfill // registry.add\\
+ + handleTextMessage(s, msg) \hfill // → dispatcher\\
+ + afterConnectionClosed(s) \hfill // registry.remove};
+
+\node[class, fill=svc] (fd) at (20,-30.0) {\st{Component}\cname{FrameDispatcher}
+ \nodepart{second} - handlers: Map<FrameType, FrameHandler>
+ \nodepart{third} + dispatch(userId, frame: ClientFrame, s)\\
+ \hspace*{1em}// unknown type → ERROR frame};
+
+\node[class=8.6cm, fill=prov] (ced) at (30,-30.0) {\st{Component}\cname{ChatEventDeliverer}\sub{observer: subscribed to the broker at startup}
+ \nodepart{second} - registry: SessionRegistry
+ \nodepart{third} + onEvent(e: ChatEvent)\\
+ \hspace*{1em}// buyer + seller sockets on THIS replica\\
+ \hspace*{1em}// → send MESSAGE frame};
+
+\node[class, fill=misc] (hi) at (0,-35.2) {\st{HandshakeInterceptor}\cname{UserHandshakeInterceptor}
+ \nodepart{second} \E
+ \nodepart{third} + beforeHandshake(req, attrs): boolean\\
+ \hspace*{1em}// X-User-Id (set by gateway) → attrs["userId"]\\
+ \hspace*{1em}// missing → reject};
+
+\node[class, fill=svc] (sr) at (10,-35.2) {\st{Component}\cname{SessionRegistry}\sub{one user can have many tabs}
+ \nodepart{second} - sessions: ConcurrentHashMap<UUID,\\\hspace*{6em}Set<WebSocketSession>>
+ \nodepart{third} + add(userId, s) \;/\; remove(userId, s)\\
+ + sessionsOf(userId): Set<WebSocketSession>};
+
+\node[class, fill=svc] (fh) at (20,-35.2) {\st{interface}\cname{FrameHandler}
+ \nodepart{second} \E
+ \nodepart{third} + type(): FrameType\\
+ + handle(userId, frame, s)};
+
+\node[class=8.6cm, fill=svc] (smh) at (30,-35.2) {\st{Component}\cname{SendMessageHandler}
+ \nodepart{second} - chatService: ChatService
+ \nodepart{third} + type() = SEND\\
+ + handle(...) \hfill // chatService.sendMessage(...)\\
+ \hspace*{1em}// failure → ERROR frame + clientMessageId};
+
+\node[class, fill=white, future] (th) at (20,-39.4) {\st{Component}\cname{TypingHandler}\sub{(future)}
+ \nodepart{second} \E
+ \nodepart{third} + type() = TYPING \hfill // "is typing…"};
+
+\node[class=8.6cm, fill=ent] (ft) at (30,-40.0) {\st{enum}\cname{FrameType}
+ \nodepart{second} SEND \hfill (v1)\\TYPING \hfill (future)
+ \nodepart{third} \E};
+
+% ======================= common / dto =======================
+\node[class, fill=misc] (cur) at (0,-44.0) {\st{Component}\cname{CurrentUserArgumentResolver}
+ \nodepart{second} \E
+ \nodepart{third} // @CurrentUser UUID from X-User-Id};
+
+\node[class, fill=misc] (geh) at (10,-44.0) {\st{RestControllerAdvice}\cname{GlobalExceptionHandler}
+ \nodepart{second} \E
+ \nodepart{third} ChatNotFoundException \hfill → 404\\
+ NotParticipantException \hfill → 403\\
+ OwnListingException, ChatClosedException \hfill → 409\\
+ InvalidMessageException \hfill → 400\\
+ ListingUnavailableException \hfill → 503};
+
+\node[class, fill=misc] (cp) at (20,-44.0) {\st{ConfigurationProperties}\cname{ChatProperties}
+ \nodepart{second} - marketplaceUrl \hfill MARKETPLACE\_URL\\- authServiceUrl \hfill AUTH\_SERVICE\_URL\\- redis.host, redis.port \hfill REDIS\_*\\- listingCacheTtl \hfill 15s\\- maxMessageLength \hfill 2000
+ \nodepart{third} \E};
+
+\node[draw=edge, thick, fill=misc, anchor=north west, text width=8.4cm, font=\ttfamily\scriptsize, align=left, inner sep=5pt] (dto) at (30,-44.0) {%
+ {\sffamily\scriptsize «record»s (dto)}\\[3pt]
+ OpenChatRequest(listingId)\\
+ SendMessageRequest(text, clientMessageId)\\
+ ChatView(chatId, listing, otherParty, canSend)\\
+ ChatSummary(chatId, listingTitle, thumbnailUrl,\\\hspace*{6em}listingStatus, otherPartyName,\\\hspace*{6em}lastMessagePreview, lastMessageAt)\\
+ MessageView(id, chatId, senderId, text, createdAt)\\
+ ListingSummary(id, ownerId, title, status,\\\hspace*{6em}thumbnailUrl)\\
+ ClientFrame(type, chatId, clientMessageId, text)\\
+ ServerFrame(type: MESSAGE | ERROR, chatId,\\\hspace*{6em}message, clientMessageId, errorCode)\\
+ ChatEvent(chatId, buyerId, sellerId, message,\\\hspace*{6em}clientMessageId)};
+
+% ======================= packages =======================
+\begin{scope}[on background layer]
+ \node[pkg, fit=(cc)(cs)(ch)(mt)(me)(cr)(mr)] (p1) {}; \node[pkglabel] at (p1.north west) {chat \,(M07 · chat management)};
+ \node[pkg, fit=(ld)(cld)(mlc)(ud)(aud)(mb)(rmb)] (p2) {}; \node[pkglabel] at (p2.north west) {integration \,(ports \& adapters)};
+ \node[pkg, fit=(wcfg)(wsh)(fd)(ced)(hi)(sr)(fh)(smh)(th)(ft)] (p3) {}; \node[pkglabel] at (p3.north west) {messaging \,(M08 · real-time)};
+ \node[pkg, fit=(cur)(geh)(cp)] (p4) {}; \node[pkglabel] at (p4.north west) {common / config};
+ \node[pkg, fit=(dto)] (p5) {}; \node[pkglabel] at (p5.north west) {dto};
+\end{scope}
+
+% ======================= relationships =======================
+% chat
+\draw[uses] (cc.east |- cs.text split) ++(0,-0.3) coordinate (a1) -- (a1 -| cs.west);
+\draw[uses] (cs.east |- ch.text split) ++(0,-1.0) coordinate (a2) -- node[lbl, above=1pt] {calls} (a2 -| ch.west);
+\draw[uses] (ch.east |- mt.text split) ++(0,-0.3) coordinate (a3) -- (a3 -| mt.west);
+\draw[dep] (ch.east |- me.text split) ++(0,-0.4) coordinate (a4) -- node[lbl, above=1pt] {creates} (a4 -| me.west);
+\draw[uses] ($(cs.south west)+(0.6,0)$) |- (cr.east);
+\draw[uses] (cs.south) -- (mr.north);
+% service -> ports
+\draw[uses] ($(cs.south west)+(0.25,0)$) -- ++(0,-0.0) |- ($(ld.north)+(0,0.7)$) -- (ld.north);
+\draw[uses] ($(cs.south east)+(-0.6,0)$) |- ($(ud.north)+(0,0.7)$) -- (ud.north);
+\draw[uses] ($(cs.south east)+(-0.25,0)$) |- ($(mb.north)+(0,1.1)$) -- (mb.north);
+% decorator
+\draw[realizes] (cld.north) -- (ld.south);
+\draw[realizes] (mlc.north) |- ($(ld.east)+(0,-0.3)$);
+\draw[agg] (cld.east |- mlc.text split) ++(0,-0.3) coordinate (b1) -- node[lbl, below=2pt] {wraps} (b1 -| mlc.west);
+\draw[realizes] (aud.north) -- (ud.south);
+\draw[realizes] (rmb.north) -- (mb.south);
+% messaging
+\draw[uses] (rmb.south) -- node[lbl, right=2pt] {notifies} (ced.north);
+\draw[uses] (wcfg.east |- wsh.text split) ++(0,-0.3) coordinate (c1) -- node[lbl, above=1pt] {registers} (c1 -| wsh.west);
+\draw[uses] (wcfg.south) -- (hi.north);
+\draw[uses] (wsh.east |- fd.text split) ++(0,-0.3) coordinate (c2) -- (c2 -| fd.west);
+\draw[uses] (wsh.south) -- (sr.north);
+\draw[agg] (fd.south) -- node[lbl, right=2pt] {1..*} (fh.north);
+\draw[realizes] (smh.west |- fh.text split) ++(0,-0.4) coordinate (c3) -- (c3 -| fh.east);
+\draw[realizes, draw=gray] (th.north) -- (fh.south);
+\draw[uses] ($(ced.south west)+(0.5,0)$) -- ++(0,-0.55) -| node[lbl, pos=0.25, above=1pt] {sessionsOf()} ($(sr.north east)+(-0.8,0)$);
+\draw[uses] (smh.east) -- ++(0.7,0) |- node[lbl, pos=0.25, right=2pt] {sendMessage()} ($(cs.east |- mr.north)+(0,0.9)$) -| ($(cs.south east)+(-1.1,0)$);
+\end{tikzpicture}
+\end{document}
