@@ -1,0 +1,61 @@
+\documentclass[tikz,border=14pt]{standalone}
+\input{pstyle}
+\tikzset{
+  scr/.style={rectangle split, rectangle split parts=2, draw=blu, line width=0.9pt, rounded corners=3pt,
+    rectangle split part fill={blu,white}, text width=6.2cm, align=left, font=\small, inner sep=5pt},
+  nav/.style={-{Stealth[length=8pt]}, line width=0.9pt, draw=ln},
+  nlbl/.style={font=\footnotesize\itshape, fill=white, inner sep=1.5pt},
+  ext/.style={draw=gray, dashed, line width=0.8pt, rounded corners=3pt, fill=gray!8, align=center, font=\small, text width=4.6cm, inner sep=6pt},
+}
+\newcommand{\scr}[5]{\node[scr] (#1) at (#2) {\centering\textcolor{white}{\textbf{#3}}\\[-1pt]\centering\textcolor{white}{\scriptsize\ttfamily #4}\par\nodepart{second}\raggedright #5\par};}
+\begin{document}
+\begin{tikzpicture}
+\scr{login}{0,0}{LoginPage}{/login \textnormal{(public)}}{%
+\textbf{API:} GET /api/auth/config\\
+Button → \texttt{/api/auth/login} (full redirect)}
+\node[ext] (ms) at (0,-5.2) {Microsoft sign-in\\{\scriptsize then auth-service callback sets the session cookie}};
+
+\scr{browse}{9,0}{BrowsePage}{/}{%
+\textbf{API:} GET /api/listings?q\&category\&...\\
+Filters and page live in the URL}
+\scr{details}{18,0}{ListingDetailsPage}{/listings/:id}{%
+\textbf{API:} GET /api/listings/\{id\}\\
+Owner: Edit · Mark sold · Relist · Remove\\
+Others: \emph{Chat with owner}}
+\scr{chat}{27,0}{ChatPage}{/chats/:chatId}{%
+\textbf{API:} GET /api/chats/\{id\}, .../messages\\
+\textbf{WS:} /ws/chats (SEND / MESSAGE)\\
+Banner if \texttt{canSend = false}}
+
+\scr{sell}{9,-7}{CreateListingPage}{/sell}{%
+\textbf{API:} POST /api/listings\\
+then media step (permit → MinIO → confirm)}
+\scr{edit}{18,-7}{EditListingPage}{/listings/:id/edit}{%
+\textbf{API:} PUT /api/listings/\{id\}\\
+\quad + media add / delete}
+\scr{mychats}{27,-7}{MyChatsPage}{/chats}{%
+\textbf{API:} GET /api/chats?page\\
+Newest first, last message preview}
+\scr{mine}{9,-13.2}{MyListingsPage}{/my-listings}{%
+\textbf{API:} GET /api/listings/mine\\
+Tabs ACTIVE | SOLD with actions}
+
+% navbar note
+\node[draw=blu, line width=0.6pt, fill=lblu, rounded corners=3pt, font=\small, align=left, text width=12.6cm, anchor=north west, inner sep=6pt] (nb) at (15,-11.6) {%
+\textbf{NavBar on every signed-in page:} Browse (/) · Sell (/sell) · My Listings · Chats · Logout\\
+\textbf{Guard:} every page except /login is inside \texttt{ProtectedRoute}. No session → /login.\\
+\textbf{Any 401} from the API (cookie expired after $\approx$ 24 h) → httpClient sends the user to /login.\\
+\textbf{Logout:} POST /api/auth/logout → cache cleared → /login.};
+
+% navigation
+\draw[nav] (login.south) -- node[nlbl, right=2pt] {click} (ms.north);
+\draw[nav] (ms.east) -| node[nlbl, pos=0.25, below=1pt] {redirect to / with cookie} ($(browse.south)+(-2,0)$);
+\draw[nav] (browse.east) -- node[nlbl, above=1pt] {open card} (details.west);
+\draw[nav] (details.east) -- node[nlbl, above=1pt] {chat with owner} node[nlbl, below=1pt] {POST /api/chats} (chat.west);
+\draw[nav] (details.south) -- node[nlbl, right=2pt] {owner: Edit} (edit.north);
+\draw[nav] (mychats.north) -- node[nlbl, right=2pt] {open chat} (chat.south);
+\draw[nav] (sell.east) -- node[nlbl, above=1pt] {saved} ++(1.1,0) |- (15.6,-3.6) -- (15.6,0 |- details.south);
+\draw[nav] (mine.north) -- node[nlbl, right=2pt] {Edit} ($(mine.north)+(0,1.6)$) -| ($(edit.south)+(-1.5,0)$);
+\draw[nav] (mine.west) -- ++(-1.0,0) |- node[nlbl, pos=0.25, left=2pt] {Sell new} (sell.west);
+\end{tikzpicture}
+\end{document}
