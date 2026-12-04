@@ -1,0 +1,48 @@
+\documentclass[tikz,border=12pt]{standalone}
+\usepackage{fontspec}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds}
+\definecolor{svc}{HTML}{DFF3E3}
+\definecolor{sec}{HTML}{FDEBD3}
+\definecolor{ctrl}{HTML}{DCEBFA}
+\definecolor{repo}{HTML}{FBE0E0}
+\definecolor{misc}{HTML}{ECEFF1}
+\definecolor{edge}{HTML}{37474F}
+\tikzset{
+ fstep/.style={draw=edge, thick, rounded corners=3pt, fill=svc, minimum height=2.3cm, text width=3.3cm, align=center, font=\sffamily\footnotesize},
+ box/.style={draw=edge, thick, rounded corners=3pt, minimum height=1cm, text width=4.6cm, align=center, font=\sffamily\footnotesize},
+ flow/.style={-{Stealth[length=8pt]}, very thick, draw=edge},
+ lbl/.style={font=\sffamily\scriptsize, fill=white, inner sep=1.5pt},
+}
+\begin{document}\hyphenpenalty=10000\exhyphenpenalty=10000
+\begin{tikzpicture}
+\node[box, fill=ctrl, text width=2.6cm, minimum height=2.3cm] (client) at (0,0) {\textbf{Browser}\\[2pt]\scriptsize sends session cookie\\automatically};
+
+\node[fstep, right=1.3cm of client] (s1) {\textbf{1. RequestId}\\[3pt]\scriptsize attach X-Request-Id\\(used to trace one request across all logs)};
+\node[fstep, right=0.7cm of s1] (s2) {\textbf{2. AccessLog}\\[3pt]\scriptsize start timer; when the response returns, log one JSON line → ELK};
+\node[fstep, right=0.7cm of s2] (s3) {\textbf{3. HeaderSanitizer}\\[3pt]\scriptsize delete any X-User-Id / X-User-Role the client sent};
+\node[fstep, right=0.7cm of s3, fill=sec] (s4) {\textbf{4. JwtAuthentication}\\[3pt]\scriptsize public path? pass.\\else read JWT from cookie, verify, add X-User-Id};
+\node[fstep, right=0.7cm of s4, fill=misc] (s5) {\textbf{5. Route}\\[3pt]\scriptsize match path to a service (RouteConfig) and forward};
+
+\node[box, fill=svc, right=2.2cm of s5, yshift=2.4cm] (auth) {\textbf{auth-service}\\\scriptsize /api/auth/**};
+\node[box, fill=svc, below=0.35cm of auth] (mkt) {\textbf{marketplace-service}\\\scriptsize /api/listings/** (incl. media)};
+\node[box, fill=svc, below=0.35cm of mkt] (chat) {\textbf{chat-service}\\\scriptsize /api/chats/** \;+\; /ws/chats/** (WebSocket)};
+\node[box, fill=svc, below=0.35cm of chat] (fe) {\textbf{web-frontend}\\\scriptsize everything else (/**)};
+
+\begin{scope}[on background layer]
+ \node[draw=edge, dashed, rounded corners=8pt, fill=white, inner sep=12pt, fit=(s1)(s5)] (gw) {};
+\end{scope}
+\node[anchor=south west, font=\sffamily\bfseries\small] at (gw.north west) {API Gateway (A02): the filter chain every request passes through, in this order};
+
+\draw[flow] (client) -- (s1);
+\draw[flow] (s1) -- (s2); \draw[flow] (s2) -- (s3); \draw[flow] (s3) -- (s4); \draw[flow] (s4) -- (s5);
+\foreach \t in {auth,mkt,chat,fe} { \draw[flow] (s5.east) -- ++(0.9,0) |- (\t.west); }
+
+\node[box, fill=repo, below=2.2cm of s4, text width=5.4cm] (err) {\textbf{GatewayErrorHandler}\\\scriptsize 401 / 404 / 503 / 504 as JSON ErrorResponse};
+\draw[flow, dashed] (s4.south) -- node[lbl, right=2pt] {no / bad token} (err.north);
+\draw[flow, dashed] (s5.south) |- (err.east) node[lbl, pos=0.25, right=2pt] {no route / service down};
+\draw[flow, dashed] (err.west) -| node[lbl, pos=0.3, above=2pt] {error JSON} (client.south);
+
+\node[anchor=north west, font=\sffamily\scriptsize, text width=13cm, align=left, draw=gray, dashed, rounded corners=3pt, inner sep=6pt] at ($(gw.south west |- err.south)+(0,-0.5)$) {
+\textbf{Never reachable from outside:} /internal/** (service-to-service) and /.well-known/** (JWT public key). The gateway has no route for them, and Kubernetes keeps the services private.};
+\end{tikzpicture}
+\end{document}

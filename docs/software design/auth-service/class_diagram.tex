@@ -1,0 +1,196 @@
+\documentclass[tikz,border=12pt]{standalone}
+\usepackage{fontspec}
+\usetikzlibrary{shapes.multipart,arrows.meta,positioning,calc,fit,backgrounds}
+
+\definecolor{ctrl}{HTML}{DCEBFA}
+\definecolor{svc}{HTML}{DFF3E3}
+\definecolor{sec}{HTML}{FDEBD3}
+\definecolor{prov}{HTML}{EDE3F7}
+\definecolor{repo}{HTML}{FBE0E0}
+\definecolor{ent}{HTML}{FFF6CC}
+\definecolor{misc}{HTML}{ECEFF1}
+\definecolor{edge}{HTML}{37474F}
+
+\tikzset{
+  class/.style={rectangle split, rectangle split parts=3, draw=edge, thick,
+    anchor=north west, rectangle split part align={center,left,left},
+    font=\ttfamily\scriptsize, inner xsep=5pt, inner ysep=3.5pt, text width=#1},
+  class/.default=8.4cm,
+  future/.style={dashed, draw=gray, text=gray},
+  pkg/.style={draw=gray!70, rounded corners=6pt, dashed, inner sep=10pt},
+  pkglabel/.style={anchor=south west, font=\sffamily\bfseries\footnotesize, text=gray!80!black},
+  uses/.style={-{Stealth[length=7pt]}, thick, draw=edge},
+  dep/.style={-{Stealth[length=7pt]}, thick, dashed, draw=edge},
+  realizes/.style={-{Triangle[open,length=10pt,width=10pt]}, thick, dashed, draw=edge},
+  agg/.style={{Diamond[open,length=11pt,width=8pt]}-{Stealth[length=7pt]}, thick, draw=edge},
+  lbl/.style={font=\sffamily\scriptsize, fill=white, inner sep=1.5pt},
+}
+\newcommand{\cname}[2][]{{\sffamily\footnotesize #1\textbf{#2}}}
+\newcommand{\st}[1]{{\sffamily\scriptsize «#1»}\\}
+
+\begin{document}
+\begin{tikzpicture}
+
+% ---------------- controller ----------------
+\node[class, fill=ctrl] (jwks) at (0,0) {\st{RestController}\cname{JwksController}
+ \nodepart{second} - jwtUtil: JwtUtil
+ \nodepart{third} + jwks(): Map<String,Object>\\
+ \hspace*{1em}GET /.well-known/jwks.json};
+
+\node[class=9.4cm, fill=ctrl] (authc) at (9.9,0) {\st{RestController}\cname{AuthController}\\{\sffamily\scriptsize /api/auth}
+ \nodepart{second} - authService: AuthService\\- userService: UserService\\- cookieUtil: CookieUtil
+ \nodepart{third} + getConfig(): AuthConfigResponse \hfill GET /config\\
+ + login(): ResponseEntity \hfill GET /login\\
+ + callback(code, state, req): ResponseEntity \hfill GET /callback\\
+ + logout(): ResponseEntity \hfill POST /logout\\
+ + me(@RequestHeader X-User-Id): UserResponse \hfill GET /me};
+
+\node[class, fill=ctrl] (intc) at (20.8,0) {\st{RestController}\cname{InternalUserController}\\{\sffamily\scriptsize /internal/users \,(cluster-only, not via gateway)}
+ \nodepart{second} - userService: UserService
+ \nodepart{third} + getUsers(ids: List<UUID>): List<PublicUserResponse>\\
+ \hspace*{1em}GET /internal/users?ids=...};
+
+% ---------------- service ----------------
+\node[class=9.4cm, fill=svc] (authsvc) at (9.9,-6.2) {\st{Service}\cname{AuthService}
+ \nodepart{second} - providerFactory: AuthProviderFactory\\- userService: UserService\\- jwtUtil: JwtUtil
+ \nodepart{third} + getConfig(): AuthConfigResponse\\
+ + startLogin(): LoginRedirect\\
+ + completeLogin(code, returnedState, saved: LoginState): String\\
+ \hspace*{1em}// checks state, calls provider, provisions user, returns JWT\\
+ - newLoginState(): LoginState \hfill // random state, nonce, PKCE\\
+ - pkceChallenge(verifier: String): String};
+
+\node[class, fill=svc] (usersvc) at (20.8,-6.2) {\st{Service}\cname{UserService}
+ \nodepart{second} - userRepository: UserRepository\\- identityRepository: AuthIdentityRepository
+ \nodepart{third} + provisionOrSync(id: VerifiedIdentity): User\\
+ \hspace*{1em}// @Transactional: find identity → sync, else create\\
+ + getCurrentUser(userId: UUID): UserResponse\\
+ + getPublicUsers(ids: List<UUID>): List<PublicUserResponse>};
+
+% ---------------- security ----------------
+\node[class, fill=sec] (jwt) at (0,-6.2) {\st{Component}\cname{JwtUtil}
+ \nodepart{second} - privateKey: RSAPrivateKey\\- publicKey: RSAPublicKey\\- keyId: String\\- ttl: Duration \hfill // JWT\_TTL, default 24h
+ \nodepart{third} + issueToken(user: User): String\\
+ \hspace*{1em}// RS256; claims sub=userId, role, iat, exp\\
+ + publicJwks(): Map<String,Object>};
+
+\node[class, fill=sec] (cookie) at (0,-11.4) {\st{Component}\cname{CookieUtil}
+ \nodepart{second} - stateSecret: SecretKey \hfill // HMAC key\\- secure: boolean
+ \nodepart{third} + sessionCookie(jwt: String): ResponseCookie\\
+ + clearSessionCookie(): ResponseCookie\\
+ + loginStateCookie(s: LoginState): ResponseCookie\\
+ + readLoginState(req): Optional<LoginState>\\
+ + clearLoginStateCookie(): ResponseCookie};
+
+% ---------------- provider (adapter) ----------------
+\node[class=9.4cm, fill=prov] (factory) at (9.9,-17.2) {\st{Component}\cname{AuthProviderFactory}
+ \nodepart{second} - providers: Map<String, AuthProvider>\\- activeName: String \hfill // AUTH\_PROVIDER
+ \nodepart{third} + getProvider(): AuthProvider\\
+ \hspace*{1em}// unknown name → fail at startup};
+
+\node[class=9.4cm, fill=prov] (iface) at (9.9,-21.2) {\st{interface}\cname{AuthProvider}
+ \nodepart{second} \hspace*{0pt}
+ \nodepart{third} + name(): String\\
+ + buttonLabel(): String\\
+ + buildAuthorizationUrl(r: AuthRequest): URI\\
+ + handleCallback(p: CallbackParams): VerifiedIdentity};
+
+\node[class=9.4cm, fill=prov] (ms) at (0,-25.6) {\st{Component}\cname{MicrosoftAuthProvider}
+ \nodepart{second} - tenantId, clientId, clientSecret: String\\- redirectUri: URI\\- idTokenDecoder: JwtDecoder \hfill // Microsoft JWKS
+ \nodepart{third} + name(): String \hfill // "microsoft"\\
+ + buttonLabel(): String\\
+ + buildAuthorizationUrl(r: AuthRequest): URI\\
+ + handleCallback(p: CallbackParams): VerifiedIdentity\\
+ - exchangeCode(code, verifier): String \hfill // id\_token\\
+ - validateIdToken(token, nonce): Jwt\\
+ \hspace*{1em}// sig, iss, aud, exp, nonce, tid == tenantId};
+
+\node[class, fill=white, future] (google) at (10.9,-25.6) {\st{Component}\cname{GoogleAuthProvider}\\{\sffamily\scriptsize (future, not in v1)}
+ \nodepart{second} - clientId, clientSecret: String
+ \nodepart{third} + name(): String \hfill // "google"\\
+ + buttonLabel(): String\\
+ + buildAuthorizationUrl(r: AuthRequest): URI\\
+ + handleCallback(p: CallbackParams): VerifiedIdentity};
+
+% ---------------- repository ----------------
+\node[class, fill=repo] (urepo) at (20.8,-12.6) {\st{interface}\cname{UserRepository}\\{\sffamily\scriptsize extends JpaRepository<User, UUID>}
+ \nodepart{second} \hspace*{0pt}
+ \nodepart{third} // inherited: save, findById, findAllById};
+
+\node[class, fill=repo] (irepo) at (30.2,-12.6) {\st{interface}\cname{AuthIdentityRepository}\\{\sffamily\scriptsize extends JpaRepository<AuthIdentity, UUID>}
+ \nodepart{second} \hspace*{0pt}
+ \nodepart{third} + findByProviderAndExternalId(\\\hspace*{1em}provider, externalId): Optional<AuthIdentity>};
+
+% ---------------- entity ----------------
+\node[class, fill=ent] (user) at (20.8,-17.4) {\st{Entity}\cname{User}\\{\sffamily\scriptsize table users}
+ \nodepart{second} - userId: UUID \hfill PK\\- name: String\\- email: String \hfill UNIQUE\\- role: Role\\- createdAt: Instant\\- lastLoginAt: Instant
+ \nodepart{third} // getters / setters};
+
+\node[class, fill=ent] (ident) at (30.2,-17.4) {\st{Entity}\cname{AuthIdentity}\\{\sffamily\scriptsize table auth\_identities}
+ \nodepart{second} - id: UUID \hfill PK\\- provider: String \hfill // "microsoft"\\- externalId: String \hfill // Microsoft oid\\- user: User \hfill FK user\_id\\- createdAt: Instant\\{\sffamily\scriptsize UNIQUE(provider, externalId)}
+ \nodepart{third} // getters / setters};
+
+\node[class=4cm, fill=ent] (role) at (20.8,-22.9) {\st{enum}\cname{Role}
+ \nodepart{second} STUDENT
+ \nodepart{third} \hspace*{0pt}};
+
+% ---------------- dto ----------------
+\node[draw=edge, thick, fill=misc, anchor=north west, text width=17.8cm, font=\ttfamily\scriptsize, align=left, inner sep=5pt] (dto) at (20.8,-26.4) {%
+ {\sffamily\scriptsize «record»s, immutable data carriers}\\[3pt]
+ VerifiedIdentity(provider, externalId, email, name)\\
+ AuthRequest(state, nonce, codeChallenge)\\
+ CallbackParams(code, codeVerifier, expectedNonce)\\
+ LoginState(state, nonce, codeVerifier, expiresAt)\\
+ LoginRedirect(authorizationUrl: URI, state: LoginState)\\
+ AuthConfigResponse(provider, buttonLabel)\\
+ UserResponse(userId, name, email, role)\\
+ PublicUserResponse(userId, name)};
+
+% ---------------- config / exception ----------------
+\node[class, fill=misc] (props) at (30.2,0) {\st{ConfigurationProperties}\cname{AuthProperties}
+ \nodepart{second} - provider: String \hfill AUTH\_PROVIDER\\- appUrl: String \hfill APP\_URL\\- jwtTtl: Duration \hfill JWT\_TTL\\- jwtPrivateKey, jwtPublicKey \hfill JWT\_*\_KEY\\- stateCookieSecret \hfill STATE\_COOKIE\_SECRET\\- microsoft.tenantId \hfill MS\_TENANT\_ID\\- microsoft.clientId \hfill MS\_CLIENT\_ID\\- microsoft.clientSecret \hfill MS\_CLIENT\_SECRET\\- microsoft.redirectUri \hfill MS\_REDIRECT\_URI
+ \nodepart{third} // injected into JwtUtil, CookieUtil,\\// AuthProviderFactory, MicrosoftAuthProvider};
+
+\node[class, fill=misc] (exh) at (30.2,-6.2) {\st{RestControllerAdvice}\cname{GlobalExceptionHandler}
+ \nodepart{second} \hspace*{0pt}
+ \nodepart{third} + handleAuth(e: AuthException): ResponseEntity\\
+ \hspace*{1em}// redirect to APP\_URL/login?error=...};
+
+\node[class, fill=misc] (aex) at (30.2,-9.4) {\st{exception}\cname{AuthException}\\{\sffamily\scriptsize extends RuntimeException}
+ \nodepart{second} - reason: String \hfill // STATE\_MISMATCH, WRONG\_TENANT, ...
+ \nodepart{third} // thrown by AuthService and providers};
+
+% ---------------- packages ----------------
+\begin{scope}[on background layer]
+ \node[pkg, fit=(jwks)(authc)(intc)] (pc) {}; \node[pkglabel] at (pc.north west) {controller};
+ \node[pkg, fit=(authsvc)(usersvc)] (ps) {}; \node[pkglabel] at (ps.north west) {service};
+ \node[pkg, fit=(jwt)(cookie)] (psec) {}; \node[pkglabel] at (psec.north west) {security};
+ \node[pkg, fit=(factory)(iface)(ms)(google)] (pp) {}; \node[pkglabel] at (pp.north west) {provider \,(adapter / plug-in)};
+ \node[pkg, fit=(urepo)(irepo)] (pr) {}; \node[pkglabel] at (pr.north west) {repository};
+ \node[pkg, fit=(user)(ident)(role)] (pe) {}; \node[pkglabel] at (pe.north west) {entity};
+ \node[pkg, fit=(dto)] (pd) {}; \node[pkglabel] at (pd.north west) {dto};
+ \node[pkg, fit=(props)] (pcfg) {}; \node[pkglabel] at (pcfg.north west) {config};
+ \node[pkg, fit=(exh)(aex)] (pex) {}; \node[pkglabel] at (pex.north west) {exception};
+\end{scope}
+
+% ---------------- relationships ----------------
+\draw[uses] (jwks.south) -- (jwt.north);
+\draw[uses] (authc.south) -- (authsvc.north);
+\draw[uses] (intc.south) -- (usersvc.north);
+\draw[uses] (authc.south east) ++(-0.6,0) |- ($(usersvc.north west)+(-0.5,0.55)$) -| ($(usersvc.north west)+(0.8,0)$);
+\draw[uses] ($(authc.west)+(0,-1.2)$) -- ++(-0.75,0) |- (cookie.east);
+\draw[uses] (authsvc.west |- jwt.east) -- (jwt.east);
+\draw[uses] (authsvc.east |- usersvc.east) -- (usersvc.west |- usersvc.east);
+\draw[uses] (authsvc.south) -- (factory.north);
+\draw[agg] (factory.south) -- node[lbl, right=2pt, pos=0.45] {1..*} (iface.north);
+\draw[realizes] (ms.north) -- ++(0,0.9) -| ($(iface.south)+(-2,0)$);
+\draw[realizes, draw=gray] (google.north -| iface.south) ++(2,0) coordinate (g0) (google.north -| g0) -- (g0 |- iface.south);
+\draw[uses] (usersvc.south -| urepo.north) -- (urepo.north);
+\draw[uses] (usersvc.south east) ++(-0.6,0) |- ($(irepo.north)+(0,0.6)$) -- (irepo.north);
+\draw[dep] (urepo.south) -- node[lbl, right=2pt] {manages} (user.north);
+\draw[dep] (irepo.south) -- node[lbl, right=2pt] {manages} (ident.north);
+\draw[uses] (ident.west |- user.east) -- node[lbl, above=2pt, pos=0.18] {*} node[lbl, above=2pt, pos=0.85] {1} (user.east);
+\draw[uses] (user.south -| role.north) -- (role.north);
+
+\end{tikzpicture}
+\end{document}

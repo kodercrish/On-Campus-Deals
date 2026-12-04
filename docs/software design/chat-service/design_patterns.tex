@@ -1,0 +1,110 @@
+\documentclass[tikz,border=14pt]{standalone}
+\input{pstyle}
+\begin{document}
+\begin{tikzpicture}
+
+% ============ Rich Domain Model + Value Object ============
+\cls{chat}{5,0}{6.6cm}{Chat}{%
+- listingId, buyerId, sellerId\\
++ start(listing, buyerId) \hfill\textit{static}\\
++ requireParticipant(userId)\\
++ post(senderId, text, listingStatus)\\
+\hspace*{1em}: Message\\
++ otherParty(userId): UUID}
+
+\cls{mtext}{14.5,0}{6cm}{MessageText}{%
+- value: String\\
++ of(raw): MessageText\\
+\textit{trimmed, 1–2000 chars, immutable}}
+
+\cls{msg}{14.5,-5.4}{6cm}{Message}{%
+- chatId, senderId\\
+- body: MessageText, createdAt}
+
+\draw[uses] (chat.east |- mtext.text split) ++(0,-0.5) coordinate (a) -- node[lbl, above=1pt] {validates via} (a -| mtext.west);
+\draw[dep] ($(chat.east)+(0,-1.2)$) -| node[lbl, pos=0.3, above=1pt] {creates} (msg.north west) ;
+
+% ============ Ports & Adapters + Decorator ============
+\ifc{ldir}{38.25,0}{7.6cm}{interface (port)}{ListingDirectory}{%
++ summary(listingId): ListingSummary\\
++ summaries(ids): Map<UUID, ListingSummary>}
+
+\cls{cache}{33.5,-6}{6.2cm}{CachingListingDirectory}{%
+- inner: ListingDirectory\\
+- cache: 15 s per listing}
+\cls{mlc}{43,-6}{6.2cm}{MarketplaceListingClient}{\ctr{\textit{GET marketplace}\\\textit{/internal/listings?ids=}}}
+
+\coordinate (lbus) at ($(ldir.south)+(0,-1.1)$);
+\draw[line width=0.7pt, dashed, draw=ln] (cache.north) |- (lbus) -| (mlc.north);
+\draw[real] (lbus) -- (ldir.south);
+\draw[agg] (cache.east |- mlc.text split) ++(0,-0.4) coordinate (w) -- node[lbl, below=2pt] {wraps} (w -| mlc.west);
+
+% ============ Service (hub) ============
+\cls{csvc}{24,-10.5}{6.8cm}{ChatService}{%
++ openOrGet(listingId, buyerId)\\
++ myChats(userId, page)\\
++ history(chatId, userId, before)\\
++ sendMessage(chatId, senderId, text)}
+
+\draw[uses] ($(csvc.north west)+(0.6,0)$) -- ++(0,1.2) -| node[lbl, pos=0.25, above=1pt] {loads / saves} (chat.south);
+\draw[uses] (csvc.north) |- node[lbl, pos=0.75, above=1pt] {owner + status} ($(ldir.west)+(0,-0.6)$);
+
+% ============ Real-time: Command dispatch ============
+\cls{ws}{5,-10.5}{6.6cm}{ChatWebSocketHandler}{%
++ afterConnectionEstablished()\\
++ handleTextMessage(frame)\\
++ afterConnectionClosed()}
+
+\cls{disp}{5,-16.6}{6.6cm}{FrameDispatcher}{%
+- handlers: Map<FrameType, FrameHandler>\\
++ dispatch(userId, frame)}
+
+\ifc{fh}{14.5,-16.6}{6cm}{interface}{FrameHandler}{%
++ type(): FrameType\\
++ handle(userId, frame)}
+
+\fut{typ}{10.8,-22.6}{5.4cm}{TypingHandler}{\ctr{\textit{"is typing…" frames}}}
+\cls{send}{18.2,-22.6}{5.4cm}{SendMessageHandler}{\ctr{\textit{type SEND}}}
+
+\draw[uses] (ws.south) -- node[lbl, right=2pt] {passes frames} (disp.north);
+\draw[agg] (disp.east |- fh.text split) ++(0,-0.4) coordinate (f) -- node[lbl, above=1pt] {picks 1 of *} (f -| fh.west);
+\coordinate (fbus) at ($(fh.south)+(0,-1.1)$);
+\draw[line width=0.7pt, dashed, draw=gray] (typ.north) |- (fbus);
+\draw[line width=0.7pt, dashed, draw=ln] (send.north) |- (fbus);
+\draw[real] (fbus) -- (fh.south);
+\draw[uses] (send.east) -| node[lbl, pos=0.75, right=2pt] {sendMessage()} (csvc.south);
+
+% ============ Publish-Subscribe ============
+\ifc{broker}{33.5,-10.9}{6.6cm}{interface (port)}{MessageBroker}{%
++ publish(event: ChatEvent)\\
++ subscribe(listener)}
+
+\cls{redis}{33.5,-16.8}{6.6cm}{RedisMessageBroker}{\ctr{\textit{Redis pub/sub channel "chat-events"}}\ctr{\textit{every replica publishes \& subscribes}}}
+
+\cls{deliv}{43,-16.8}{6.4cm}{ChatEventDeliverer}{%
++ onEvent(event)\\
+\textit{push to buyer's + seller's}\\
+\textit{sockets on this replica}}
+
+\cls{reg}{24,-27}{7.8cm}{SessionRegistry}{%
+- sessions: Map<UUID, Set<WebSocketSession>>\\
++ add(userId, s) \;/\; remove(userId, s)\\
++ sessionsOf(userId)}
+
+\draw[uses] (csvc.east |- broker.text split) ++(0,-0.4) coordinate (p) -- node[lbl, above=1pt] {publish} (p -| broker.west);
+\draw[real] (redis.north) -- (broker.south);
+\draw[uses] (redis.east |- deliv.text split) ++(0,-0.4) coordinate (q) -- node[lbl, above=1pt] {notifies} (q -| deliv.west);
+\draw[uses] (deliv.south) |- node[lbl, pos=0.25, right=2pt] {sessionsOf()} (reg.east);
+\draw[uses] (ws.west) -- ++(-0.9,0) |- node[lbl, pos=0.75, above=1pt] {add / remove} (reg.west);
+
+% ============ Tags ============
+\node[tag] at (5,1.3) {Rich Domain Model};
+\node[tag] at (14.5,1.3) {Value Object};
+\node[tag] at (38.25,1.3) {Ports \& Adapters};
+\node[tag] at (33.5,-9.6) {Decorator (cache)};
+\node[tag] at (5,-21.6) {Command + Handler Registry};
+\node[tag] at (39,-24) {Publish–Subscribe (Observer)};
+\node[tag] at (24,-31) {Registry};
+
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,62 @@
+\documentclass[tikz,border=14pt]{standalone}
+\input{pstyle}
+\tikzset{
+  head/.style={fill=blu, text=white, font=\bfseries, minimum width=4.4cm, minimum height=1.1cm, align=center, draw=blu},
+  life/.style={draw=gray!70, dashed, line width=0.7pt},
+  msg/.style={-{Stealth[length=8pt]}, line width=0.8pt, draw=ln},
+  ret/.style={-{Stealth[length=8pt]}, line width=0.8pt, dashed, draw=ln},
+  mt/.style={font=\small, fill=white, inner sep=2pt},
+  self/.style={font=\small\itshape, fill=lblu, draw=blu, line width=0.5pt, rounded corners=2pt, inner sep=3pt, align=left, anchor=west},
+  phase/.style={fill=tagbg, opacity=0.45, draw=none, rounded corners=4pt},
+}
+\begin{document}
+\begin{tikzpicture}
+\def\Bu{0}\def\A{7}\def\Mk{13.5}\def\D{19.5}\def\R{25.5}\def\Bb{31.5}\def\Se{38}
+\def\bot{-22.4}
+\node[head] (h1) at (\Bu,0) {Buyer's browser};
+\node[head] (h2) at (\A,0) {chat-service\\{\scriptsize\normalfont replica A}};
+\node[head] (h3) at (\Mk,0) {marketplace\\{\scriptsize\normalfont via 15 s cache}};
+\node[head] (h4) at (\D,0) {chat\_db\\{\scriptsize\normalfont PostgreSQL}};
+\node[head] (h5) at (\R,0) {Redis\\{\scriptsize\normalfont pub/sub "chat-events"}};
+\node[head] (h6) at (\Bb,0) {chat-service\\{\scriptsize\normalfont replica B}};
+\node[head] (h7) at (\Se,0) {Seller's browser};
+\foreach \x/\n in {\Bu/h1,\A/h2,\Mk/h3,\D/h4,\R/h5,\Bb/h6,\Se/h7} \draw[life] (\n.south) -- (\x,\bot);
+
+\begin{scope}[on background layer]
+\fill[phase] (-2.6,-1.0) rectangle (40.6,-4.6);
+\fill[phase] (-2.6,-5.0) rectangle (40.6,-13.3);
+\fill[phase] (-2.6,-13.7) rectangle (40.6,-20.4);
+\end{scope}
+\node[tag, anchor=north west] at (-2.4,-1.15) {0 · Connect (once per tab)};
+\node[tag, anchor=north west] at (-2.4,-5.15) {1 · Check and save};
+\node[tag, anchor=north west] at (-2.4,-13.85) {2 · Fan out to every replica};
+
+% ---- 0 connect
+\draw[msg] (\Bu,-2.5) -- node[mt, above=1pt] {WS /ws/chats \;(cookie → gateway → X-User-Id)} (\A,-2.5);
+\node[self] at (\A+0.2,-3.5) {handshake interceptor → registry.add(buyer, socket)};
+\draw[msg] (\Se,-2.5) -- node[mt, above=1pt] {WS /ws/chats} (\Bb,-2.5);
+\node[self, anchor=east] at (\Bb-0.2,-3.5) {registry.add(seller, socket)};
+
+% ---- 1 check and save
+\draw[msg] (\Bu,-6.4) -- node[mt, above=1pt] {\{type: SEND, chatId,} node[mt, below=1pt] {clientMessageId: "c-17", text\}} (\A,-6.4);
+\node[self] at (\A+0.2,-7.6) {FrameDispatcher → SendMessageHandler → ChatService.sendMessage()\\MessageText.of(text) \;→ 1–2000 chars?};
+\draw[msg] (\A,-9.0) -- node[mt, above=1pt] {listing status?} (\Mk,-9.0);
+\draw[ret] (\Mk,-9.8) -- node[mt, above=1pt] {ACTIVE} (\A,-9.8);
+\node[self] at (\A+0.2,-10.8) {chat.post(buyer, text, ACTIVE) \;→ participant? still open?};
+\draw[msg] (\A,-11.9) -- node[mt, above=1pt, pos=0.7] {INSERT message, UPDATE chat.last\_message\_at} (\D,-11.9);
+
+% ---- 2 fan out
+\draw[msg] (\A,-14.9) -- node[mt, above=1pt, pos=0.8] {PUBLISH ChatEvent \;(after commit)} (\R,-14.9);
+\draw[ret] (\R,-16.0) -- node[mt, above=1pt, pos=0.5] {to every subscriber} (\A,-16.0);
+\draw[ret] (\R,-16.0) -- (\Bb,-16.0);
+\node[self] at (\A+0.2,-17.0) {ChatEventDeliverer: buyer's sockets here?};
+\node[self, anchor=east] at (\Bb-0.2,-17.0) {ChatEventDeliverer: seller's sockets here?};
+\draw[ret] (\A,-18.2) -- node[mt, above=1pt] {MESSAGE (clientMessageId "c-17")} node[mt, below=1pt, font=\scriptsize\itshape] {"sending…" → "sent"} (\Bu,-18.2);
+\draw[ret] (\Bb,-18.2) -- node[mt, above=1pt] {MESSAGE \{chatId, message\}} (\Se,-18.2);
+
+\node[draw=blu, line width=0.6pt, fill=white, rounded corners=3pt, align=left, text width=42.4cm, font=\small, anchor=north west, inner sep=6pt] at (-2.6,-20.8) {%
+\textbf{Listing sold or removed:} step 1 finds status $\neq$ ACTIVE → only the sender gets \texttt{\{type: ERROR, code: CHAT\_CLOSED, clientMessageId\}}; nothing is saved, and the page shows the "no longer available" banner. \quad
+\textbf{Seller offline:} the message is already in chat\_db, and the seller sees it next time they open the chat (\texttt{GET /api/chats/\{id\}/messages}). \quad
+\textbf{Redis hiccup:} Redis does not store messages. On reconnect the browser reloads history, so nothing is lost; the database is the source of truth.};
+\end{tikzpicture}
+\end{document}

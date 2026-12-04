@@ -1,0 +1,155 @@
+\documentclass[tikz,border=12pt]{standalone}
+\usepackage{fontspec}
+\usetikzlibrary{shapes.multipart,arrows.meta,positioning,calc,fit,backgrounds}
+
+\definecolor{ctrl}{HTML}{DCEBFA}
+\definecolor{svc}{HTML}{DFF3E3}
+\definecolor{sec}{HTML}{FDEBD3}
+\definecolor{prov}{HTML}{EDE3F7}
+\definecolor{repo}{HTML}{FBE0E0}
+\definecolor{ent}{HTML}{FFF6CC}
+\definecolor{misc}{HTML}{ECEFF1}
+\definecolor{edge}{HTML}{37474F}
+
+\tikzset{
+  class/.style={rectangle split, rectangle split parts=3, draw=edge, thick,
+    anchor=north west, rectangle split part align={center,left,left},
+    font=\ttfamily\scriptsize, inner xsep=5pt, inner ysep=3.5pt, text width=#1},
+  class/.default=8.4cm,
+  future/.style={dashed, draw=gray, text=gray},
+  pkg/.style={draw=gray!70, rounded corners=6pt, dashed, inner sep=10pt},
+  pkglabel/.style={anchor=south west, font=\sffamily\bfseries\footnotesize, text=gray!80!black},
+  uses/.style={-{Stealth[length=7pt]}, thick, draw=edge},
+  dep/.style={-{Stealth[length=7pt]}, thick, dashed, draw=edge},
+  realizes/.style={-{Triangle[open,length=10pt,width=10pt]}, thick, dashed, draw=edge},
+  lbl/.style={font=\sffamily\scriptsize, fill=white, inner sep=1.5pt},
+}
+\newcommand{\cname}[2][]{{\sffamily\footnotesize #1\textbf{#2}}}
+\newcommand{\st}[1]{{\sffamily\scriptsize «#1»}\\}
+\newcommand{\sub}[1]{\\{\sffamily\scriptsize #1}}
+
+\begin{document}
+\begin{tikzpicture}
+
+% ---------------- config ----------------
+\node[class, fill=misc] (props) at (0,0) {\st{ConfigurationProperties}\cname{GatewayProperties}\sub{prefix "gateway", bound from env / ConfigMap}
+ \nodepart{second} - services: Map<String, URI> \hfill // auth, marketplace,\\\hspace*{12em}// chat, frontend\\- protectedPaths: List<String> \hfill // /api/**, /ws/**\\- publicPaths: List<String> \hfill // /api/auth/login, ...\\- jwksUri: URI\\- sessionCookieName: String\\- responseTimeout: Duration
+ \nodepart{third} // injected into RouteConfig, RouteSecurityPolicy,\\// CookieTokenResolver, JwksTokenVerifier};
+
+\node[class=9.6cm, fill=misc] (routes) at (9.6,0) {\st{Configuration}\cname{RouteConfig}
+ \nodepart{second} - props: GatewayProperties
+ \nodepart{third} + routes(b: RouteLocatorBuilder): RouteLocator\\[2pt]
+ \hspace*{1em}/api/auth/** \hfill → auth-service\\
+ \hspace*{1em}/api/listings/** \hfill (incl. media) → marketplace-service\\
+ \hspace*{1em}/api/chats/** \hfill → chat-service\\
+ \hspace*{1em}/ws/chats/** \hfill (WebSocket) → chat-service\\
+ \hspace*{1em}/** \hfill (lowest priority) → web-frontend\\[2pt]
+ \hspace*{1em}// /internal/** and /.well-known/** are never routed};
+
+% ---------------- error ----------------
+\node[class=9cm, fill=repo] (errh) at (20.6,0) {\st{Component}\cname{GatewayErrorHandler}\sub{implements ErrorWebExceptionHandler}
+ \nodepart{second} - objectMapper: ObjectMapper
+ \nodepart{third} + handle(exchange, ex: Throwable): Mono<Void>\\
+ \hspace*{1em}// 401 not signed in / bad token\\
+ \hspace*{1em}// 404 no route \quad 503 service down \quad 504 timeout\\
+ \hspace*{1em}// always answers with ErrorResponse JSON};
+
+\node[class=7.4cm, fill=repo] (errr) at (31,0) {\st{record}\cname{ErrorResponse}
+ \nodepart{second} timestamp: Instant\\status: int\\error: String\\message: String\\path: String\\requestId: String
+ \nodepart{third} \hspace*{0pt}};
+
+% ---------------- filter ----------------
+\node[class=10cm, fill=svc] (gf) at (14,-7.6) {\st{interface}\cname{GlobalFilter, Ordered}\sub{Spring Cloud Gateway: one link of the filter chain}
+ \nodepart{second} \hspace*{0pt}
+ \nodepart{third} + filter(exchange, chain: GatewayFilterChain): Mono<Void>\\
+ + getOrder(): int \hfill // lower runs first};
+
+\node[class, fill=svc] (fid) at (0,-12.1) {\st{Component}\cname{RequestIdFilter}\sub{order -300 \;·\; step 1}
+ \nodepart{second} - HEADER = "X-Request-Id"
+ \nodepart{third} + filter(exchange, chain): Mono<Void>\\
+ \hspace*{1em}// reuse incoming id or create UUID;\\
+ \hspace*{1em}// add to request, response, log context};
+
+\node[class, fill=svc] (flog) at (9.8,-12.1) {\st{Component}\cname{AccessLogFilter}\sub{order -250 \;·\; step 2}
+ \nodepart{second} - log: Logger
+ \nodepart{third} + filter(exchange, chain): Mono<Void>\\
+ \hspace*{1em}// on completion: one JSON line\\
+ \hspace*{1em}// {requestId, method, path, status,\\
+ \hspace*{1em}// \;latencyMs, userId} → ELK};
+
+\node[class, fill=svc] (fsan) at (19.6,-12.1) {\st{Component}\cname{HeaderSanitizerFilter}\sub{order -200 \;·\; step 3}
+ \nodepart{second} - STRIPPED = [X-User-Id, X-User-Role]
+ \nodepart{third} + filter(exchange, chain): Mono<Void>\\
+ \hspace*{1em}// removes identity headers sent by\\
+ \hspace*{1em}// the client, so nobody can fake them};
+
+\node[class=9cm, fill=svc] (fjwt) at (29.4,-12.1) {\st{Component}\cname{JwtAuthenticationFilter}\sub{order -100 \;·\; step 4}
+ \nodepart{second} - resolvers: List<TokenResolver>\\- verifier: TokenVerifier\\- policy: RouteSecurityPolicy
+ \nodepart{third} + filter(exchange, chain): Mono<Void>\\
+ \hspace*{1em}// public path → pass through\\
+ \hspace*{1em}// else: first token found by resolvers\\
+ \hspace*{1em}// → verify → add X-User-Id, X-User-Role\\
+ \hspace*{1em}// missing / invalid → 401};
+
+% ---------------- security ----------------
+\node[class, fill=sec] (tr) at (4.9,-19.6) {\st{interface}\cname{TokenResolver}\sub{strategy: where does the token come from?}
+ \nodepart{second} \hspace*{0pt}
+ \nodepart{third} + resolve(req: ServerHttpRequest): Optional<String>};
+
+\node[class, fill=sec] (ctr) at (0,-24.0) {\st{Component}\cname{CookieTokenResolver}
+ \nodepart{second} - cookieName: String
+ \nodepart{third} + resolve(req): Optional<String>\\
+ \hspace*{1em}// JWT from the session cookie (v1: browser)};
+
+\node[class, fill=white, future] (btr) at (9.8,-24.0) {\st{Component}\cname{BearerTokenResolver}\sub{(future: mobile app, API testing)}
+ \nodepart{second} \hspace*{0pt}
+ \nodepart{third} + resolve(req): Optional<String>\\
+ \hspace*{1em}// "Authorization: Bearer <jwt>"};
+
+\node[class, fill=sec] (tv) at (19.6,-19.6) {\st{interface}\cname{TokenVerifier}\sub{strategy: how is the token checked?}
+ \nodepart{second} \hspace*{0pt}
+ \nodepart{third} + verify(token: String): Mono<AuthenticatedUser>};
+
+\node[class, fill=sec] (jtv) at (19.6,-24.0) {\st{Component}\cname{JwksTokenVerifier}
+ \nodepart{second} - decoder: ReactiveJwtDecoder\\\hspace*{1em}// Nimbus; public keys from auth-service\\\hspace*{1em}// /.well-known/jwks.json, cached
+ \nodepart{third} + verify(token): Mono<AuthenticatedUser>\\
+ \hspace*{1em}// RS256 signature + exp; sub → userId};
+
+\node[class=9cm, fill=sec] (pol) at (29.4,-19.6) {\st{Component}\cname{RouteSecurityPolicy}
+ \nodepart{second} - protectedPaths: List<PathPattern>\\- publicPaths: List<PathPattern>
+ \nodepart{third} + isPublic(method, path): boolean\\
+ \hspace*{1em}// under /api or /ws → needs JWT\\
+ \hspace*{1em}// unless listed in publicPaths (fail-closed)};
+
+\node[class=9cm, fill=ent] (au) at (29.4,-24.8) {\st{record}\cname{AuthenticatedUser}
+ \nodepart{second} userId: UUID\\role: String
+ \nodepart{third} \hspace*{0pt}};
+
+% ---------------- packages ----------------
+\begin{scope}[on background layer]
+ \node[pkg, fit=(props)(routes)] (pc) {}; \node[pkglabel] at (pc.north west) {config};
+ \node[pkg, fit=(errh)(errr)] (pe) {}; \node[pkglabel] at (pe.north west) {error};
+ \node[pkg, fit=(gf)(fid)(flog)(fsan)(fjwt)] (pf) {}; \node[pkglabel] at (pf.north west) {filter \,(pipes \& filters / chain of responsibility)};
+ \node[pkg, fit=(tr)(ctr)(btr)(tv)(jtv)(pol)(au)] (ps) {}; \node[pkglabel] at (ps.north west) {security \,(strategies)};
+\end{scope}
+
+% ---------------- relationships ----------------
+\draw[uses] (routes.west |- props.east) -- (props.east);
+\draw[dep] (errh.east |- errr.west) -- node[lbl, above=2pt] {writes} (errr.west);
+% filters realize GlobalFilter
+\coordinate (bus) at ($(gf.south)+(0,-1.2)$);
+\foreach \f in {fid,flog,fsan,fjwt} { \draw[thick, dashed, draw=edge] (\f.north) |- (bus); }
+\draw[realizes] (bus) -- (gf.south);
+% JWT filter dependencies
+\draw[uses] ($(fjwt.south)+(-3.2,0)$) |- ($(tr.north)+(0,0.9)$) -- (tr.north);
+\draw[uses] ($(fjwt.south)+(-1.6,0)$) |- ($(tv.north)+(0,0.5)$) -- (tv.north);
+\draw[uses] ($(fjwt.south)+(1.5,0)$) -- ($(fjwt.south |- pol.north)+(1.5,0)$);
+% strategies
+\draw[realizes] (ctr.north) |- ($(tr.south)+(-1.5,-0.9)$) -- ($(tr.south)+(-1.5,0)$);
+\draw[realizes, draw=gray] (btr.north) |- ($(tr.south)+(1.5,-0.9)$) -- ($(tr.south)+(1.5,0)$);
+\draw[realizes] (jtv.north) -- (tv.south);
+\draw[dep] (jtv.east |- au.west) -- node[lbl, above=2pt] {creates} (au.west);
+\draw[dep] ($(fjwt.north east)+(-1.2,0)$) |- node[lbl, pos=0.25, right=2pt] {401 / errors} ($(errh.south)+(0,-1.5)$) -- (errh.south);
+
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,75 @@
+\documentclass[tikz,border=14pt]{standalone}
+\input{pstyle}
+\begin{document}
+\begin{tikzpicture}
+\cls{props}{4,0}{6.4cm}{GatewayProperties}{%
+- services: Map<String, URI>\\
+- protectedPaths, publicPaths\\
+- jwksUri, sessionCookieName\\
+\textit{filled from env / ConfigMap}}
+
+\cls{routes}{14,0}{6.8cm}{RouteConfig}{%
++ routes(builder): RouteLocator\\
+\textit{/api/auth/** → auth}\\
+\textit{/api/listings/** → marketplace}\\
+\textit{/api/chats/**, /ws/chats/** → chat}\\
+\textit{/** → web-frontend}}
+
+\cls{errh}{33,0}{6.6cm}{GatewayErrorHandler}{%
++ handle(exchange, error)\\
+\textit{401 · 404 · 503 · 504 → one JSON shape}}
+
+\ifc{gf}{18.5,-7.2}{8cm}{interface}{GlobalFilter, Ordered}{%
++ filter(exchange, chain): Mono<Void>\\
++ getOrder(): int}
+
+\cls{f1}{4,-13}{6.2cm}{RequestIdFilter}{\ctr{\textit{order -300 · adds X-Request-Id}}}
+\cls{f2}{13.6,-13}{6.2cm}{AccessLogFilter}{\ctr{\textit{order -250 · JSON log → ELK}}}
+\cls{f3}{23.2,-13}{6.2cm}{HeaderSanitizerFilter}{\ctr{\textit{order -200 · drops fake X-User-*}}}
+\cls{f4}{33,-13}{6.6cm}{JwtAuthenticationFilter}{%
+- resolvers: List<TokenResolver>\\
+- verifier: TokenVerifier\\
+- policy: RouteSecurityPolicy\\
+\textit{order -100 · adds X-User-Id}}
+
+\ifc{tr}{13.6,-20.2}{6.6cm}{interface}{TokenResolver}{%
++ resolve(request): Optional<String>}
+\ifc{tv}{23.2,-20.2}{6.2cm}{interface}{TokenVerifier}{%
++ verify(token): AuthenticatedUser}
+\cls{pol}{33,-20.2}{6.6cm}{RouteSecurityPolicy}{%
++ isPublic(method, path): boolean\\
+\textit{not listed as public → needs JWT}}
+
+\cls{ctr}{9.8,-25.6}{5.4cm}{CookieTokenResolver}{\ctr{\textit{v1: session cookie}}}
+\fut{btr}{17.4,-25.6}{5.4cm}{BearerTokenResolver}{\ctr{\textit{mobile app / API tests}}}
+\cls{jtv}{25.4,-25.6}{6.2cm}{JwksTokenVerifier}{\ctr{\textit{RS256 · cached public key}}}
+
+% realization bus for filters
+\coordinate (bus) at ($(gf.south)+(0,-1.6)$);
+\foreach \f in {f1,f2,f3,f4} {\draw[line width=0.7pt, dashed, draw=ln] (\f.north) |- (bus);}
+\draw[real] (bus) -- (gf.south);
+% chain order
+\draw[uses] (f1.east |- f1.text split) ++(0,-0.35) coordinate (n1) -- node[lbl, above=1pt] {next} (n1 -| f2.west);
+\draw[uses] (f2.east |- f2.text split) ++(0,-0.35) coordinate (n2) -- node[lbl, above=1pt] {next} (n2 -| f3.west);
+\draw[uses] (f3.east |- f3.text split) ++(0,-0.35) coordinate (n3) -- node[lbl, above=1pt] {next} (n3 -| f4.west);
+
+\draw[uses] (routes.west |- props.text split) ++(0,-0.6) coordinate (p) -- node[lbl, above=1pt] {reads} (p -| props.east);
+\draw[dep] (f4.north east) ++(-0.7,0) -- node[lbl, right=2pt] {401} (errh.south -| {$(f4.north east)+(-0.7,0)$});
+
+% jwt filter -> strategies
+\draw[uses] ($(f4.south)+(0,0)$) -- (pol.north);
+\draw[uses] ($(f4.south west)+(0.8,0)$) |- ($(tv.north)+(0,0.9)$) -- (tv.north);
+\draw[uses] ($(f4.south west)+(0.4,0)$) |- ($(tr.north)+(0,1.4)$) -- (tr.north);
+\draw[real] (ctr.north) |- ($(tr.south)+(-1.2,-1.1)$) -- ($(tr.south)+(-1.2,0)$);
+\draw[real, draw=gray] (btr.north) |- ($(tr.south)+(1.2,-1.1)$) -- ($(tr.south)+(1.2,0)$);
+\draw[real] (jtv.north) -- (jtv.north |- tv.south);
+
+% tags
+\node[tag] at (9,1.3) {Externalized Configuration};
+\node[tag] at (33,1.3) {Single error format};
+\node[tag] at (18.5,-5.8) {Chain of Responsibility · Pipes \& Filters};
+\node[tag] at (13.6,-28.4) {Strategy};
+\node[tag] at (25.4,-28.4) {Strategy};
+\node[tag] at (33,-23.6) {Fail-closed};
+\end{tikzpicture}
+\end{document}

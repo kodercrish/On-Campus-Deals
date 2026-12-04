@@ -1,0 +1,57 @@
+\documentclass[tikz,border=14pt]{standalone}
+\input{pstyle}
+\tikzset{
+  head/.style={fill=blu, text=white, font=\bfseries, minimum width=4.2cm, minimum height=1cm, align=center, draw=blu},
+  life/.style={draw=gray!70, dashed, line width=0.7pt},
+  msg/.style={-{Stealth[length=8pt]}, line width=0.8pt, draw=ln},
+  ret/.style={-{Stealth[length=8pt]}, line width=0.8pt, dashed, draw=ln},
+  mt/.style={font=\small, fill=white, inner sep=2pt},
+  self/.style={font=\small\itshape, fill=lblu, draw=blu, line width=0.5pt, rounded corners=2pt, inner sep=3pt, align=left, anchor=west},
+  phase/.style={fill=tagbg, opacity=0.45, draw=none, rounded corners=4pt},
+}
+\begin{document}
+\begin{tikzpicture}
+\def\B{0}\def\M{8}\def\D{15.5}\def\S{22.5}
+\def\top{0}\def\bot{-20.2}
+\node[head] (hb) at (\B,\top) {Browser\\{\scriptsize\normalfont web frontend}};
+\node[head] (hm) at (\M,\top) {MediaService\\{\scriptsize\normalfont marketplace-service}};
+\node[head] (hd) at (\D,\top) {marketplace\_db\\{\scriptsize\normalfont PostgreSQL}};
+\node[head] (hs) at (\S,\top) {MinIO\\{\scriptsize\normalfont object storage}};
+\foreach \x/\n in {\B/hb,\M/hm,\D/hd,\S/hs} \draw[life] (\n.south) -- (\x,\bot);
+
+% phase backgrounds
+\begin{scope}[on background layer]
+\fill[phase] (-2.6,-1.0) rectangle (25,-8.6);
+\fill[phase] (-2.6,-9.0) rectangle (25,-11.9);
+\fill[phase] (-2.6,-12.3) rectangle (25,-19.0);
+\end{scope}
+\node[tag, anchor=north west] at (-2.4,-1.15) {1 · Ask for an upload permit};
+\node[tag, anchor=north west] at (-2.4,-9.15) {2 · Upload straight to storage};
+\node[tag, anchor=north west] at (-2.4,-12.45) {3 · Confirm};
+
+% ---- phase 1
+\draw[msg] (\B,-2.4) -- node[mt, above=1pt] {POST /api/listings/\{id\}/media} node[mt, below=1pt, font=\scriptsize] {\{type: VIDEO, contentType: video/mp4, sizeBytes: 42 MB\}} (\M,-2.4);
+\node[self] at (\M+0.2,-3.5) {listingService.requireEditable(id, user)  → owner + ACTIVE?};
+\node[self] at (\M+0.2,-4.4) {policies.forType(VIDEO).validate(...)  → mp4? ≤ 50 MB? no video yet?};
+\draw[msg] (\M,-5.4) -- node[mt, above=1pt] {INSERT listing\_media (status = PENDING)} (\D,-5.4);
+\node[self] at (\M+0.2,-6.4) {storage.presignUpload(key, video/mp4, 50 MB)  \textnormal{(signed locally, valid 10 min)}};
+\draw[ret] (\M,-7.6) -- node[mt, above=1pt] {UploadTicket(mediaId, url, formFields, expiresAt)} (\B,-7.6);
+
+% ---- phase 2
+\draw[msg] (\B,-10.2) -- node[mt, above=1pt, pos=0.62] {POST file to pre-signed URL \;(42 MB, never touches our service)} (\S,-10.2);
+\draw[ret] (\S,-11.2) -- node[mt, above=1pt, pos=0.62] {204 OK \;(MinIO checked signature, expiry and size limit)} (\B,-11.2);
+
+% ---- phase 3
+\draw[msg] (\B,-13.6) -- node[mt, above=1pt] {POST /media/\{mediaId\}/confirm} (\M,-13.6);
+\draw[msg] (\M,-14.6) -- node[mt, above=1pt, pos=0.7] {stat(key)} (\S,-14.6);
+\draw[ret] (\S,-15.5) -- node[mt, above=1pt, pos=0.3] {actual size + content type} (\M,-15.5);
+\node[self] at (\M+0.2,-16.4) {matches the policy?  yes → markReady()  \quad no → delete file + row, 400};
+\draw[msg] (\M,-17.3) -- node[mt, above=1pt] {UPDATE status = READY} (\D,-17.3);
+\draw[ret] (\M,-18.3) -- node[mt, above=1pt] {MediaView(mediaId, type, url)} (\B,-18.3);
+
+% ---- cleanup note
+\node[draw=blu, line width=0.6pt, fill=white, rounded corners=3pt, align=left, text width=20cm, font=\small, anchor=north west, inner sep=6pt] at (-2.6,-19.5) {%
+\textbf{Clean-up:} \texttt{MediaService.purgeAbandoned()} runs every hour (\texttt{@Scheduled}) and deletes PENDING rows older than 1 h together with any file. This covers students who closed the tab mid-upload.\\
+\textbf{Viewing:} the same idea in reverse. The service hands out short-lived \emph{download} URLs and the browser loads images and videos from MinIO directly.};
+\end{tikzpicture}
+\end{document}

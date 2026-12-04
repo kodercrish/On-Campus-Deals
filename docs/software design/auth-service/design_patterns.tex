@@ -1,0 +1,78 @@
+\documentclass[tikz,border=14pt]{standalone}
+\input{pstyle}
+\begin{document}
+\begin{tikzpicture}
+% columns
+\def\A{3.5}\def\B{13}\def\C{22.5}\def\D{32}
+
+\cls{ctrl}{\A,0}{6.2cm}{AuthController}{%
++ getConfig() \hfill GET /config\\
++ login() \hfill GET /login\\
++ callback(code, state) \hfill GET /callback\\
++ logout() \hfill POST /logout\\
++ me(userId) \hfill GET /me}
+
+\cls{asvc}{\B,0}{6.4cm}{AuthService}{%
++ getConfig(): AuthConfigResponse\\
++ startLogin(): LoginRedirect\\
++ completeLogin(code, state, saved): JWT}
+
+\cls{usvc}{\C,0}{6.4cm}{UserService}{%
++ provisionOrSync(identity): User\\
++ getCurrentUser(userId)\\
++ getPublicUsers(ids)}
+
+\ifc{urepo}{\D,0}{6.4cm}{interface}{UserRepository}{\ctr{\textit{JpaRepository<User, UUID>}}}
+\ifc{irepo}{\D,-3.4}{6.4cm}{interface}{AuthIdentityRepository}{%
++ findByProviderAndExternalId(p, id)}
+
+\cls{cookie}{\A,-7}{6.2cm}{CookieUtil}{%
++ sessionCookie(jwt)\\
++ loginStateCookie(state) \hfill \textit{HMAC-signed}\\
++ readLoginState(request)}
+
+\cls{fac}{\B,-7}{6.4cm}{AuthProviderFactory}{%
+- providers: Map<String, AuthProvider>\\
++ getProvider(): AuthProvider\\
+\textit{picks AUTH\_PROVIDER, fails fast}}
+
+\cls{jwt}{\C,-7}{6.4cm}{JwtUtil}{%
++ issueToken(user): String \hfill \textit{RS256, 24 h}\\
++ publicJwks() \hfill \textit{for the gateway}}
+
+\ifc{prov}{\B,-13}{6.4cm}{interface}{AuthProvider}{%
++ name(): String\\
++ buttonLabel(): String\\
++ buildAuthorizationUrl(request): URI\\
++ handleCallback(params): VerifiedIdentity}
+
+\ifc{vid}{\C,-13}{6.4cm}{record}{VerifiedIdentity}{%
+provider, externalId, email, name\\
+\textit{same shape for every provider}}
+
+\cls{ms}{8.4,-19.4}{6.6cm}{MicrosoftAuthProvider}{\ctr{\textit{Entra ID OIDC · PKCE · checks tid}}}
+\fut{gg}{17.6,-19.4}{6.2cm}{GoogleAuthProvider}{\ctr{\textit{one new class + AUTH\_PROVIDER=google}}}
+
+% arrows
+\draw[uses] (ctrl.east |- asvc.text split) ++(0,-0.5) coordinate (a) -- node[lbl, above=1pt] {delegates} (a -| asvc.west);
+\draw[uses] (asvc.east |- usvc.text split) ++(0,-0.5) coordinate (b) -- node[lbl, above=1pt] {provision} (b -| usvc.west);
+\draw[uses] (usvc.east |- urepo.text split) ++(0,-0.3) coordinate (c) -- (c -| urepo.west);
+\draw[uses] ($(usvc.east)+(0,-0.6)$) -- ++(0.7,0) |- (irepo.west);
+\draw[uses] (ctrl.south) -- node[lbl, right=2pt] {sets cookies} (cookie.north);
+\draw[uses] (asvc.south) -- node[lbl, right=2pt] {getProvider()} (fac.north);
+\draw[uses] ($(asvc.south east)+(-0.6,0)$) -- ++(0,-2.4) -| node[lbl, pos=0.25, above=1pt] {issue JWT} (jwt.north);
+\draw[agg] (fac.south) -- node[lbl, right=2pt] {selects 1 of *} (prov.north);
+\draw[dep] (prov.east |- vid.text split) ++(0,-0.3) coordinate (d) -- node[lbl, above=1pt] {returns} (d -| vid.west);
+\coordinate (bus) at ($(prov.south)+(0,-1.3)$);
+\draw[line width=0.7pt, dashed, draw=ln] (ms.north) |- (bus);
+\draw[line width=0.7pt, dashed, draw=gray] (gg.north) |- (bus);
+\draw[real] (bus) -- (prov.south);
+
+% tags
+\node[tag] at (\B,1.3) {Facade};
+\node[tag] at (\D,1.3) {Repository};
+\node[tag] at (\A,-10.9) {Simple Factory};
+\node[tag] at (\B,-22.8) {Plug-in / Adapter (Microkernel)};
+\node[tag] at (\C,-17.6) {Provider-neutral DTO};
+\end{tikzpicture}
+\end{document}
