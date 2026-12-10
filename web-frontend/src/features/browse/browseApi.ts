@@ -1,0 +1,28 @@
+import { http } from '../../lib/httpClient';
+import type { ListingCard, ListingDetails, Page, SearchCriteria } from '../../shared/types';
+
+/** The query string for a search. Empty filters are left out. */
+export function toQueryString(criteria: SearchCriteria): string {
+  const params = new URLSearchParams();
+  if (criteria.q) params.set('q', criteria.q);
+  if (criteria.category) params.set('category', criteria.category);
+  if (criteria.condition) params.set('condition', criteria.condition);
+  if (criteria.minPrice) params.set('minPrice', criteria.minPrice);
+  if (criteria.maxPrice) params.set('maxPrice', criteria.maxPrice);
+  if (criteria.sort !== 'newest') params.set('sort', criteria.sort);
+  params.set('page', String(criteria.page));
+  return params.toString();
+}
+
+export function searchListings(criteria: SearchCriteria): Promise<Page<ListingCard>> {
+  return http.get<Page<ListingCard>>(`/api/listings?${toQueryString(criteria)}`);
+}
+
+export function fetchListing(listingId: string): Promise<ListingDetails> {
+  return http.get<ListingDetails>(`/api/listings/${listingId}`);
+}
+
+/** The signed-in user's own active and sold listings. */
+export function fetchMyListings(): Promise<ListingCard[]> {
+  return http.get<ListingCard[]>('/api/listings/mine');
+}
