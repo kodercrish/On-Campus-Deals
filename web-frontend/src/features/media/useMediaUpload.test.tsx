@@ -16,7 +16,7 @@ function setUp() {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
-  return { client, ...renderHook(() => useMediaUpload('listing-1'), { wrapper }) };
+  return { client, ...renderHook(() => useMediaUpload(), { wrapper }) };
 }
 
 const photo = new File(['x'], 'cycle.png', { type: 'image/png' });
@@ -38,7 +38,7 @@ describe('useMediaUpload', () => {
   it('asks for a permit, sends the file to storage, then confirms', async () => {
     const { result } = setUp();
 
-    const results = await result.current.uploadAll([photo]);
+    const results = await result.current.uploadAll('listing-1', [photo]);
 
     expect(results).toEqual([{ file: photo }]);
     expect(mediaApi.requestUpload).toHaveBeenCalledWith('listing-1', {
@@ -53,7 +53,7 @@ describe('useMediaUpload', () => {
   it('sends the right type for a video', async () => {
     const { result } = setUp();
 
-    await result.current.uploadAll([clip]);
+    await result.current.uploadAll('listing-1', [clip]);
 
     expect(mediaApi.requestUpload).toHaveBeenCalledWith('listing-1', expect.objectContaining({ type: 'VIDEO' }));
   });
@@ -64,7 +64,7 @@ describe('useMediaUpload', () => {
       .mockResolvedValueOnce({ mediaId: 'media-2', uploadUrl: 'https://storage/put2', method: 'PUT', expiresInSeconds: 600 });
     const { result } = setUp();
 
-    const results = await result.current.uploadAll([photo, clip]);
+    const results = await result.current.uploadAll('listing-1', [photo, clip]);
 
     expect(results[0].error).toContain('limit of files');
     expect(results[1].error).toBeUndefined();
@@ -75,7 +75,7 @@ describe('useMediaUpload', () => {
     vi.mocked(uploadToStorage).mockRejectedValue(new Error('The upload failed. Check your connection and try again.'));
     const { result } = setUp();
 
-    const results = await result.current.uploadAll([photo]);
+    const results = await result.current.uploadAll('listing-1', [photo]);
 
     expect(results[0].error).toContain('upload failed');
     expect(mediaApi.confirmUpload).not.toHaveBeenCalled();
@@ -86,7 +86,7 @@ describe('useMediaUpload', () => {
     const onProgress = vi.fn();
     const { result } = setUp();
 
-    await result.current.uploadAll([photo, clip], onProgress);
+    await result.current.uploadAll('listing-1', [photo, clip], onProgress);
 
     expect(onProgress).toHaveBeenCalledWith(0, 0.5);
     expect(onProgress).toHaveBeenCalledWith(1, 0.5);
@@ -96,7 +96,7 @@ describe('useMediaUpload', () => {
     const { result, client } = setUp();
     const invalidate = vi.spyOn(client, 'invalidateQueries');
 
-    await result.current.uploadAll([photo]);
+    await result.current.uploadAll('listing-1', [photo]);
 
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['listing', 'listing-1'] });
   });
@@ -106,7 +106,7 @@ describe('useMediaUpload', () => {
     const { result, client } = setUp();
     const invalidate = vi.spyOn(client, 'invalidateQueries');
 
-    await result.current.remove('media-9');
+    await result.current.remove('listing-1', 'media-9');
 
     expect(mediaApi.deleteMedia).toHaveBeenCalledWith('listing-1', 'media-9');
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['listing', 'listing-1'] });
