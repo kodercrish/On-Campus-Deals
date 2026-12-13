@@ -6,7 +6,7 @@ import type { ChatMessage } from '../../shared/types';
  * (the same order the server sends them). These functions change that data without touching
  * the original, so they are easy to test and safe to use inside setQueryData.
  */
-export type MessageCache = InfiniteData<ChatMessage[], string | undefined>;
+export type MessageCache = InfiniteData<ChatMessage[], unknown>;
 
 export const messagesKey = (chatId: string) => ['chat', chatId, 'messages'] as const;
 
