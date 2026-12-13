@@ -106,13 +106,17 @@ describe('frameHandlers', () => {
       expect(cache.pages[0][1].state).toBe('sent');
     });
 
-    it('refreshes the chat header when the chat has just closed', () => {
-      const invalidate = vi.spyOn(client, 'invalidateQueries');
+    it('refreshes the chat header and list when the chat has just closed, but not the messages', () => {
+      client.setQueryData(['chat', 'chat-1'], chatView());
+      client.setQueryData(['chats', 0], chatList([chatView()]));
+      client.setQueryData<MessageCache>(messagesKey('chat-1'), { pages: [[pending]], pageParams: [undefined] });
 
-      handleFrame({ type: 'ERROR', code: 'CHAT_CLOSED', message: 'closed', clientMessageId: null }, client);
+      handleFrame({ type: 'ERROR', code: 'CHAT_CLOSED', message: 'closed', clientMessageId: 'c-9' }, client);
 
-      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['chat'] });
-      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['chats'] });
+      expect(client.getQueryState(['chat', 'chat-1'])?.isInvalidated).toBe(true);
+      expect(client.getQueryState(['chats', 0])?.isInvalidated).toBe(true);
+      // Reloading the messages would wipe the message that just failed.
+      expect(client.getQueryState(messagesKey('chat-1'))?.isInvalidated).toBe(false);
     });
 
     it('does nothing else for an error that is not about one of our messages', () => {

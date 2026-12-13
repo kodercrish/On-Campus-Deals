@@ -64,8 +64,11 @@ function onError(frame: FrameOf<'ERROR'>, queryClient: QueryClient): void {
     );
   }
   if (frame.code === 'CHAT_CLOSED') {
-    // The listing was sold or removed: the chat header must now say "no new messages".
-    void queryClient.invalidateQueries({ queryKey: ['chat'] });
+    // The listing was sold or removed: the chat header and the list must now say "no new messages".
+    // The messages are left alone, or reloading them would wipe the message that just failed.
+    void queryClient.invalidateQueries({
+      predicate: (query) => query.queryKey[0] === 'chat' && query.queryKey[2] !== 'messages',
+    });
     void queryClient.invalidateQueries({ queryKey: ['chats'] });
   }
 }
