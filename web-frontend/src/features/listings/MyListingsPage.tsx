@@ -29,7 +29,15 @@ export function MyListingsPage() {
 
   return (
     <div>
-      <h1>My listings</h1>
+      <div className="page-head">
+        <div>
+          <h1>My listings</h1>
+          <p>Everything you have for sale or have already sold.</p>
+        </div>
+        <Link to="/sell" className="btn btn-primary">
+          Sell something
+        </Link>
+      </div>
       {actionError != null && <ErrorMessage error={actionError} />}
       {mine.data.length === 0 ? (
         <EmptyState title="You have nothing for sale">

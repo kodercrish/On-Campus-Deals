@@ -5,7 +5,7 @@ import { MediaPicker } from '../media/MediaPicker';
 import { UploadStatus } from '../media/UploadStatus';
 import { useMediaUpload } from '../media/useMediaUpload';
 import { ListingForm } from './ListingForm';
-import { fetchPriceSuggestion } from './listingsApi';
+import { fetchCategorySuggestion, fetchPriceSuggestion } from './listingsApi';
 import { useListingMutations } from './useListingMutations';
 
 /** "Sell something": the form first, then the photos and video are uploaded to the new listing. */
@@ -53,14 +53,28 @@ export function CreateListingPage() {
 
   return (
     <div className="page-narrow">
-      <h1>Sell something</h1>
-      <ListingForm submitLabel="Post listing" busy={create.isPending || uploading} error={error} onSubmit={handleSubmit} onSuggestPrice={fetchPriceSuggestion}>
-        <fieldset className="field">
-          <legend>Photos and video</legend>
-          <MediaPicker files={files} onChange={setFiles} disabled={create.isPending || uploading} />
-          {uploading && <UploadStatus files={files} fractions={fractions} />}
-        </fieldset>
-      </ListingForm>
+      <div className="page-head">
+        <div>
+          <h1>Sell something</h1>
+          <p>Good photos and an honest description sell things fastest.</p>
+        </div>
+      </div>
+      <div className="form-card">
+        <ListingForm
+          submitLabel="Post listing"
+          busy={create.isPending || uploading}
+          error={error}
+          onSubmit={handleSubmit}
+          onSuggestPrice={fetchPriceSuggestion}
+          onSuggestCategory={fetchCategorySuggestion}
+        >
+          <fieldset className="field">
+            <legend>Photos and video</legend>
+            <MediaPicker files={files} onChange={setFiles} disabled={create.isPending || uploading} />
+            {uploading && <UploadStatus files={files} fractions={fractions} />}
+          </fieldset>
+        </ListingForm>
+      </div>
     </div>
   );
 }

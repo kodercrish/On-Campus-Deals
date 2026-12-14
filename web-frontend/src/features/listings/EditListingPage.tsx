@@ -88,7 +88,10 @@ export function EditListingPage() {
 
   return (
     <div className="page-narrow">
-      <h1>Edit listing</h1>
+      <div className="page-head">
+        <h1>Edit listing</h1>
+      </div>
+      <div className="form-card">
       <ListingForm
         initial={{
           title: details.title,
@@ -103,9 +106,10 @@ export function EditListingPage() {
         onSubmit={save}
         onSuggestPrice={fetchPriceSuggestion}
       />
+      </div>
 
-      <section>
-        <h2>Photos and video</h2>
+      <section className="form-card" style={{ marginTop: '1.5rem' }}>
+        <h2 style={{ marginBottom: '1rem' }}>Photos and video</h2>
         <MediaGallery media={details.media} onDelete={(mediaId) => void deleteFile(mediaId)} busy={uploading} />
         <MediaPicker files={files} onChange={setFiles} existing={existing} disabled={uploading} />
         {problems.length > 0 && (
