@@ -3,7 +3,8 @@ import { Button } from '../../shared/components/Button';
 import { ErrorMessage } from '../../shared/components/ErrorMessage';
 import { Field } from '../../shared/components/Field';
 import { CATEGORIES, CONDITIONS } from '../../shared/constants';
-import type { Category, Condition, ListingInput } from '../../shared/types';
+import type { Category, Condition, ListingInput, PriceSuggestion, PriceSuggestionInput } from '../../shared/types';
+import { PriceHint } from './PriceHint';
 import {
   DESCRIPTION_MAX,
   TITLE_MAX,
@@ -21,11 +22,13 @@ interface ListingFormProps {
   /** An error from the server after submitting, e.g. a failed save. */
   error?: unknown;
   onSubmit: (input: ListingInput) => void;
+  /** If given, the form offers "Suggest a price". */
+  onSuggestPrice?: (input: PriceSuggestionInput) => Promise<PriceSuggestion>;
   /** Extra content placed above the submit button (the photo picker, on the sell page). */
   children?: ReactNode;
 }
 
-export function ListingForm({ initial, submitLabel, busy, error, onSubmit, children }: ListingFormProps) {
+export function ListingForm({ initial, submitLabel, busy, error, onSubmit, onSuggestPrice, children }: ListingFormProps) {
   const [values, setValues] = useState<ListingFormValues>(() => toFormValues(initial));
   const [errors, setErrors] = useState<ListingFormErrors>({});
   const [submitted, setSubmitted] = useState(false);
@@ -36,6 +39,17 @@ export function ListingForm({ initial, submitLabel, busy, error, onSubmit, child
     // After a first try, show the effect of each change straight away.
     if (submitted) setErrors(validateListing(next));
   }
+
+  // The hint needs to know what is being sold.
+  const hintInput: PriceSuggestionInput | null =
+    values.title.trim() && values.category && values.condition
+      ? {
+          title: values.title.trim(),
+          description: values.description.trim(),
+          category: values.category,
+          condition: values.condition,
+        }
+      : null;
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -100,6 +114,14 @@ export function ListingForm({ initial, submitLabel, busy, error, onSubmit, child
           )}
         </Field>
       </div>
+
+      {onSuggestPrice && (
+        <PriceHint
+          input={hintInput}
+          onSuggest={onSuggestPrice}
+          onUse={(price) => change('price', String(price))}
+        />
+      )}
 
       {children}
 

@@ -12,6 +12,7 @@ import { MediaPicker } from '../media/MediaPicker';
 import { UploadStatus } from '../media/UploadStatus';
 import { useMediaUpload } from '../media/useMediaUpload';
 import { ListingForm } from './ListingForm';
+import { fetchPriceSuggestion } from './listingsApi';
 import { useListingMutations } from './useListingMutations';
 
 /** Change a listing's details and its photos and video. */
@@ -100,6 +101,7 @@ export function EditListingPage() {
         busy={update.isPending}
         error={saveError}
         onSubmit={save}
+        onSuggestPrice={fetchPriceSuggestion}
       />
 
       <section>
