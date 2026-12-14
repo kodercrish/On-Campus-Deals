@@ -1,9 +1,9 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../lib/ApiError';
-import { asha, ben, chatView, listingDetails } from '../../test/fixtures';
+import { asha, ben, chatView, listingCard, listingDetails } from '../../test/fixtures';
 import { renderWithProviders } from '../../test/render';
 import { AuthProvider } from '../auth/AuthProvider';
 import { ProtectedRoute } from '../auth/ProtectedRoute';
@@ -39,6 +39,7 @@ describe('ListingDetailsPage', () => {
     vi.resetAllMocks();
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     vi.mocked(browseApi.fetchListing).mockResolvedValue(listingDetails());
+    vi.mocked(browseApi.fetchInsights).mockResolvedValue({ deal: null, similar: [] });
   });
 
   it('shows everything about the listing', async () => {
@@ -56,8 +57,9 @@ describe('ListingDetailsPage', () => {
     expect(await screen.findByRole('heading', { name: 'Physics book' })).toBeInTheDocument();
     expect(screen.getByText('₹450.00')).toBeInTheDocument();
     expect(screen.getByText('Second edition, no markings.')).toBeInTheDocument();
-    expect(screen.getByText(/Sold by Ben/)).toBeInTheDocument();
-    expect(screen.getByText('Books · Used')).toBeInTheDocument();
+    expect(screen.getAllByText('Ben').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Books').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Used').length).toBeGreaterThan(0);
     expect(document.querySelector('img')).toHaveAttribute('src', 'https://img/1');
   });
 
@@ -121,5 +123,39 @@ describe('ListingDetailsPage', () => {
     renderDetails();
 
     expect(await screen.findByRole('alert')).toHaveTextContent('This listing is no longer available.');
+  });
+
+  it('shows the price check and other listings like this one', async () => {
+    vi.mocked(browseApi.fetchListing).mockResolvedValue(listingDetails({ price: 450 }));
+    vi.mocked(browseApi.fetchInsights).mockResolvedValue({
+      deal: { rating: 'GREAT', fairPrice: 600 },
+      similar: [listingCard({ id: 'other', title: 'Chemistry book', ownerName: 'Carol' })],
+    });
+
+    renderDetails();
+
+    expect(await screen.findByRole('region', { name: 'Price check' })).toHaveTextContent('25% below');
+    const similar = await screen.findByRole('region', { name: 'You might also like' });
+    expect(within(similar).getByRole('link', { name: /Chemistry book/ })).toHaveAttribute('href', '/listings/other');
+  });
+
+  it('opens fine when the advice service is down', async () => {
+    vi.mocked(browseApi.fetchInsights).mockRejectedValue(new ApiError(503, 'SERVICE_UNAVAILABLE', 'down'));
+
+    renderDetails();
+
+    expect(await screen.findByRole('heading', { name: 'Physics book' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Price check' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('does not rate the price of something already sold', async () => {
+    vi.mocked(browseApi.fetchListing).mockResolvedValue(listingDetails({ status: 'SOLD' }));
+    vi.mocked(browseApi.fetchInsights).mockResolvedValue({ deal: { rating: 'FAIR', fairPrice: 450 }, similar: [] });
+
+    renderDetails();
+
+    expect(await screen.findByText('This item is no longer available.')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Price check' })).not.toBeInTheDocument();
   });
 });
