@@ -1,13 +1,17 @@
-"""Downloads two photos for every item in catalog.py from Openverse (openly licensed images).
+"""Downloads two photos for every item in catalog.py.
 
     python scripts/seed/fetch_images.py
 
+Photos come from Wikimedia Commons (openly licensed, no account needed). For better, more product-like
+photos get a free key at https://www.pexels.com/api/ and run with PEXELS_API_KEY set: Pexels is used instead.
+
 Photos go to scripts/seed/images/<slug>-1.jpg and -2.jpg, and who made each one is written to
 images/CREDITS.md. Items that already have their photos are skipped, so it can be re-run.
-Only photos whose title or tags mention the item are kept, because a plain search returns a lot
-of unrelated pictures. Only needs Python, no packages.
+Only photos whose title names the item are kept, because a plain search returns a lot of unrelated pictures.
+Only needs Python, no packages.
 """
 import json
+import os
 import re
 import sys
 import time
@@ -20,28 +24,32 @@ from catalog import ITEMS
 
 HERE = Path(__file__).parent
 IMAGES = HERE / "images"
-API = "https://api.openverse.org/v1/images/"
 PER_ITEM = 2
-HEADERS = {"User-Agent": "oncampus-deals-seed/1.0 (student project)"}
+HEADERS = {"User-Agent": "oncampus-deals-seed/1.0 (student project; contact via GitHub)"}
+COMMONS = "https://commons.wikimedia.org/w/api.php"
+PEXELS = "https://api.pexels.com/v1/search"
 
-# Photos of people are not a photo of the thing being sold.
-PEOPLE_WORDS = {"people", "portrait", "woman", "women", "man", "men", "group", "crowd", "ceremony", "conference",
-                "wedding", "girl", "boy", "team", "audience", "party", "protest", "meeting"}
-GENERIC_WORDS = {"computer", "set", "pack", "box", "tools", "game", "ball"}
+# A photo of people, a map or a book cover is not a photo of the thing being sold.
+SKIP_WORDS = {"people", "portrait", "woman", "women", "man", "men", "group", "crowd", "ceremony", "conference",
+              "wedding", "girl", "boy", "team", "audience", "party", "protest", "meeting", "map", "diagram",
+              "logo", "poster", "stamp", "locomotive", "war", "museum", "statue", "street", "road", "race",
+              "racing", "tour", "parking", "rack", "graffiti", "advertisement", "ad"}
+GENERIC_WORDS = {"computer", "set", "pack", "box", "tools", "game", "ball", "pen", "pens"}
 
 
 def slug(title: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
 
 
-def get(url: str, retries: int = 5) -> bytes:
+def get(url: str, headers: dict | None = None, retries: int = 5) -> bytes:
     for attempt in range(retries):
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=HEADERS), timeout=40) as response:
+            request = urllib.request.Request(url, headers={**HEADERS, **(headers or {})})
+            with urllib.request.urlopen(request, timeout=40) as response:
                 return response.read()
         except urllib.error.HTTPError as e:
             if e.code in (429, 500, 502, 503) and attempt < retries - 1:
-                time.sleep(5 * (attempt + 1))
+                time.sleep(6 * (attempt + 1))
                 continue
             raise
         except urllib.error.URLError:
@@ -56,34 +64,49 @@ def words_of(text: str) -> set[str]:
     return set(re.findall(r"[a-z0-9]+", text.lower()))
 
 
-def about(result: dict, query: str) -> bool:
-    """Does the photo say it is of the thing searched for? Its title or tags must have the item's key words."""
-    text_words = words_of(result.get("title") or "")
-    for tag in result.get("tags") or []:
-        text_words |= words_of(tag.get("name") or "")
-    wanted = {w for w in words_of(query) if w not in GENERIC_WORDS} or words_of(query)
-    # Singular and plural both count ("keyboards" for "keyboard").
-    stems = {w.rstrip("s") for w in text_words}
-    head = query.lower().split()[-1].rstrip("s")
-    if head in GENERIC_WORDS:
-        head = query.lower().split()[0].rstrip("s")
-    if head not in stems:
+def names_the_item(title: str, query: str) -> bool:
+    """Is the photo's title about the thing searched for, and not about people or places?"""
+    title_words = words_of(title)
+    stems = {w.rstrip("s") for w in title_words}
+    key = [w for w in query.lower().split() if w not in GENERIC_WORDS] or query.lower().split()
+    if key[-1].rstrip("s") not in stems:
         return False
-    if (text_words & PEOPLE_WORDS) and not (words_of(query) & PEOPLE_WORDS):
-        return False
-    return len(wanted & stems) >= 1
+    return not (title_words & SKIP_WORDS) or bool(words_of(query) & SKIP_WORDS)
 
 
-def search(query: str) -> list[dict]:
-    params = urllib.parse.urlencode({"q": query, "page_size": 50, "category": "photograph", "mature": "false",
-                                     "extension": "jpg"})
-    found = json.loads(get(API + "?" + params))["results"]
-    good = [r for r in found
-            if (r.get("width") or 0) >= 500 and 0.7 <= (r.get("width") or 1) / (r.get("height") or 1) <= 1.7]
-    return [r for r in good if about(r, query)]
+# ---- sources: each returns [(thumbnail url, title, creator, license, page)] ----
+
+def from_commons(query: str) -> list[tuple]:
+    params = urllib.parse.urlencode({
+        "action": "query", "format": "json", "generator": "search", "gsrnamespace": 6, "gsrlimit": 30,
+        "gsrsearch": f"intitle:{query.split()[-1]} {query} filetype:bitmap", "prop": "imageinfo",
+        "iiprop": "url|size|mime|extmetadata", "iiurlwidth": 640})
+    answer = json.loads(get(f"{COMMONS}?{params}"))
+    found = []
+    for page in (answer.get("query", {}).get("pages", {}) or {}).values():
+        info = page["imageinfo"][0]
+        title = page["title"].removeprefix("File:").rsplit(".", 1)[0]
+        ratio = info["width"] / info["height"]
+        if info["mime"] != "image/jpeg" or info["width"] < 700 or not 0.75 <= ratio <= 1.7:
+            continue
+        if not names_the_item(title, query):
+            continue
+        meta = info["extmetadata"]
+        creator = re.sub(r"<[^>]+>", "", meta.get("Artist", {}).get("value", "unknown"))
+        found.append((info["thumburl"], title, creator.strip()[:60], meta.get("LicenseShortName", {}).get("value", "see page"),
+                      info["descriptionurl"]))
+    return found
+
+
+def from_pexels(query: str) -> list[tuple]:
+    params = urllib.parse.urlencode({"query": query, "per_page": 6, "orientation": "landscape"})
+    answer = json.loads(get(f"{PEXELS}?{params}", headers={"Authorization": os.environ["PEXELS_API_KEY"]}))
+    return [(p["src"]["large"], p.get("alt") or query, p["photographer"], "Pexels License", p["url"])
+            for p in answer.get("photos", [])]
 
 
 def main() -> int:
+    source = from_pexels if os.environ.get("PEXELS_API_KEY") else from_commons
     IMAGES.mkdir(exist_ok=True)
     credits_file = IMAGES / "CREDITS.md"
     credits = {}
@@ -102,31 +125,30 @@ def main() -> int:
             if saved == PER_ITEM:
                 break
             try:
-                results = search(attempt)
-            except urllib.error.URLError as e:
+                results = source(attempt)
+            except (urllib.error.URLError, KeyError, ValueError) as e:
                 print(f"{title}: search failed ({e})")
                 continue
-            for result in results:
+            for url, label, creator, license_name, page in results:
                 if saved == PER_ITEM:
                     break
                 path = IMAGES / f"{name}-{saved + 1}.jpg"
                 try:
-                    data = get(result["thumbnail"])
+                    data = get(url)
                 except urllib.error.URLError:
                     continue
                 if len(data) < 8000:    # an error placeholder, not a photo
                     continue
                 path.write_bytes(data)
-                creator = (result.get("creator") or "unknown").replace("|", " ")
-                label = (result.get("title") or "untitled").replace("|", " ")[:60]
-                credits[path.name] = (f"| {path.name} | {label} | {creator} | {result['license'].upper()} "
-                                      f"{result.get('license_version') or ''} | {result['foreign_landing_url']} |")
+                credits[path.name] = (f"| {path.name} | {label.replace('|', ' ')[:60]} | {creator.replace('|', ' ')} "
+                                      f"| {license_name} | {page} |")
                 saved += 1
-            time.sleep(1.0)     # stay under the anonymous rate limit
+                time.sleep(0.4)
+            time.sleep(0.8)     # be polite to the servers
         print(f"{title}: {saved} photos", flush=True)
         missing += PER_ITEM - saved
 
-    lines = ["# Photo credits", "", "Sample photos come from Openverse and are openly licensed.", "",
+    lines = ["# Photo credits", "", "Sample photos are openly licensed. Each row says who made it and where it is from.", "",
              "| File | Title | Creator | License | Source |", "|---|---|---|---|---|"]
     lines += [credits[key] for key in sorted(credits)]
     credits_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
