@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Button } from '../../shared/components/Button';
 
 interface SearchBarProps {
@@ -8,9 +8,13 @@ interface SearchBarProps {
 
 export function SearchBar({ value, onSearch }: SearchBarProps) {
   const [text, setText] = useState(value);
+  const [shown, setShown] = useState(value);
 
-  // Back/Forward or a shared link can change the search from outside.
-  useEffect(() => setText(value), [value]);
+  // Back/Forward or a shared link can change the search from outside: follow it.
+  if (value !== shown) {
+    setShown(value);
+    setText(value);
+  }
 
   function submit(event: FormEvent) {
     event.preventDefault();

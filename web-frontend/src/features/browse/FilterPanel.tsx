@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Button } from '../../shared/components/Button';
 import { CATEGORIES, CONDITIONS, SORTS } from '../../shared/constants';
 import type { Category, Condition, SearchCriteria, SortKey } from '../../shared/types';
@@ -12,11 +12,14 @@ interface FilterPanelProps {
 export function FilterPanel({ criteria, onChange }: FilterPanelProps) {
   const [minPrice, setMinPrice] = useState(criteria.minPrice);
   const [maxPrice, setMaxPrice] = useState(criteria.maxPrice);
+  const [applied, setApplied] = useState({ min: criteria.minPrice, max: criteria.maxPrice });
 
-  useEffect(() => {
+  // The address can change from outside (Back button, shared link): follow it.
+  if (applied.min !== criteria.minPrice || applied.max !== criteria.maxPrice) {
+    setApplied({ min: criteria.minPrice, max: criteria.maxPrice });
     setMinPrice(criteria.minPrice);
     setMaxPrice(criteria.maxPrice);
-  }, [criteria.minPrice, criteria.maxPrice]);
+  }
 
   function applyPrice(event: FormEvent) {
     event.preventDefault();
