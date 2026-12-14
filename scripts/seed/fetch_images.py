@@ -4,7 +4,8 @@
 
 Photos go to scripts/seed/images/<slug>-1.jpg and -2.jpg, and who made each one is written to
 images/CREDITS.md. Items that already have their photos are skipped, so it can be re-run.
-Only needs Python, no packages.
+Only photos whose title or tags mention the item are kept, because a plain search returns a lot
+of unrelated pictures. Only needs Python, no packages.
 """
 import json
 import re
@@ -22,6 +23,11 @@ IMAGES = HERE / "images"
 API = "https://api.openverse.org/v1/images/"
 PER_ITEM = 2
 HEADERS = {"User-Agent": "oncampus-deals-seed/1.0 (student project)"}
+
+# Photos of people are not a photo of the thing being sold.
+PEOPLE_WORDS = {"people", "portrait", "woman", "women", "man", "men", "group", "crowd", "ceremony", "conference",
+                "wedding", "girl", "boy", "team", "audience", "party", "protest", "meeting"}
+GENERIC_WORDS = {"computer", "set", "pack", "box", "tools", "game", "ball"}
 
 
 def slug(title: str) -> str:
@@ -46,12 +52,35 @@ def get(url: str, retries: int = 5) -> bytes:
     raise RuntimeError("unreachable")
 
 
+def words_of(text: str) -> set[str]:
+    return set(re.findall(r"[a-z0-9]+", text.lower()))
+
+
+def about(result: dict, query: str) -> bool:
+    """Does the photo say it is of the thing searched for? Its title or tags must have the item's key words."""
+    text_words = words_of(result.get("title") or "")
+    for tag in result.get("tags") or []:
+        text_words |= words_of(tag.get("name") or "")
+    wanted = {w for w in words_of(query) if w not in GENERIC_WORDS} or words_of(query)
+    # Singular and plural both count ("keyboards" for "keyboard").
+    stems = {w.rstrip("s") for w in text_words}
+    head = query.lower().split()[-1].rstrip("s")
+    if head in GENERIC_WORDS:
+        head = query.lower().split()[0].rstrip("s")
+    if head not in stems:
+        return False
+    if (text_words & PEOPLE_WORDS) and not (words_of(query) & PEOPLE_WORDS):
+        return False
+    return len(wanted & stems) >= 1
+
+
 def search(query: str) -> list[dict]:
-    params = urllib.parse.urlencode({"q": query, "page_size": 20, "category": "photograph", "mature": "false",
+    params = urllib.parse.urlencode({"q": query, "page_size": 50, "category": "photograph", "mature": "false",
                                      "extension": "jpg"})
     found = json.loads(get(API + "?" + params))["results"]
-    # Big enough to look fine in a card, and not a very wide or tall strip.
-    return [r for r in found if (r.get("width") or 0) >= 500 and 0.6 <= (r.get("width") or 1) / (r.get("height") or 1) <= 1.8]
+    good = [r for r in found
+            if (r.get("width") or 0) >= 500 and 0.7 <= (r.get("width") or 1) / (r.get("height") or 1) <= 1.7]
+    return [r for r in good if about(r, query)]
 
 
 def main() -> int:
@@ -67,9 +96,16 @@ def main() -> int:
         name = slug(title)
         if all((IMAGES / f"{name}-{n}.jpg").exists() for n in range(1, PER_ITEM + 1)):
             continue
-        try:
-            results = search(query)
-            saved = 0
+        saved = 0
+        # The item's own search words first, then its title as a second try.
+        for attempt in dict.fromkeys([query, title.lower()]):
+            if saved == PER_ITEM:
+                break
+            try:
+                results = search(attempt)
+            except urllib.error.URLError as e:
+                print(f"{title}: search failed ({e})")
+                continue
             for result in results:
                 if saved == PER_ITEM:
                     break
@@ -86,12 +122,9 @@ def main() -> int:
                 credits[path.name] = (f"| {path.name} | {label} | {creator} | {result['license'].upper()} "
                                       f"{result.get('license_version') or ''} | {result['foreign_landing_url']} |")
                 saved += 1
-            print(f"{title}: {saved} photos")
-            missing += PER_ITEM - saved
-        except urllib.error.URLError as e:
-            print(f"{title}: failed ({e})")
-            missing += PER_ITEM
-        time.sleep(1.2)     # stay under the anonymous rate limit
+            time.sleep(1.0)     # stay under the anonymous rate limit
+        print(f"{title}: {saved} photos", flush=True)
+        missing += PER_ITEM - saved
 
     lines = ["# Photo credits", "", "Sample photos come from Openverse and are openly licensed.", "",
              "| File | Title | Creator | License | Source |", "|---|---|---|---|---|"]
