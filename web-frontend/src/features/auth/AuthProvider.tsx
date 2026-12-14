@@ -31,8 +31,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await logoutRequest();
     } finally {
-      // Forget everything, so the next person on this browser cannot see old data.
-      queryClient.clear();
+      // Forget everything except the sign-in state itself, so the next person on this browser
+      // cannot see old data. (clear() would also detach the observer that watches ME_KEY.)
+      queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== ME_KEY[0] });
       queryClient.setQueryData(ME_KEY, null);
     }
   }, [queryClient]);
