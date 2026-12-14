@@ -1,0 +1,3 @@
+-r requirements.txt
+# Only needed to train: experiment tracking and the model registry
+mlflow==3.18.1
