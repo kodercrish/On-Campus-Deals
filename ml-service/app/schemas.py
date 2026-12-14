@@ -29,3 +29,73 @@ class ModerationResponse(BaseModel):
     flagged: bool
     score: float
     model_version: str
+
+
+class CategoryRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+    description: str = Field(default="", max_length=4000)
+
+
+class CategoryGuess(BaseModel):
+    category: Category
+    confidence: float
+
+
+class CategoryResponse(BaseModel):
+    category: Category
+    confidence: float
+    alternatives: list[CategoryGuess]
+    model_version: str
+
+
+class DealItem(BaseModel):
+    id: str = Field(min_length=1, max_length=64)
+    title: str = Field(min_length=1, max_length=120)
+    description: str = Field(default="", max_length=4000)
+    category: Category
+    condition: Condition
+    price: float = Field(gt=0)
+
+
+class DealsRequest(BaseModel):
+    items: list[DealItem] = Field(max_length=100)
+
+
+DealRating = Literal["GREAT", "FAIR", "HIGH"]
+
+
+class Deal(BaseModel):
+    id: str
+    rating: DealRating
+    fair_price: float
+    ratio: float           # asking price divided by the fair price
+
+
+class DealsResponse(BaseModel):
+    deals: list[Deal]
+    model_version: str
+
+
+class SimilarTarget(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+    description: str = Field(default="", max_length=4000)
+    category: Category
+
+
+class SimilarCandidate(SimilarTarget):
+    id: str = Field(min_length=1, max_length=64)
+
+
+class SimilarRequest(BaseModel):
+    target: SimilarTarget
+    candidates: list[SimilarCandidate] = Field(max_length=500)
+    limit: int = Field(default=6, ge=1, le=20)
+
+
+class SimilarMatch(BaseModel):
+    id: str
+    score: float
+
+
+class SimilarResponse(BaseModel):
+    matches: list[SimilarMatch]
