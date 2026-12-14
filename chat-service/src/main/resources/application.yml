@@ -17,6 +17,22 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+
+services:
+  auth-url: ${AUTH_SERVICE_URL:http://localhost:8081}
+  marketplace-url: ${MARKETPLACE_SERVICE_URL:http://localhost:8082}
+
+chat:
+  broker: ${CHAT_BROKER:redis}                  # redis | local (local = single replica, no Redis needed)
+  listing-cache-ttl: ${LISTING_CACHE_TTL:15s}   # how long a listing's status is remembered
+
+logging:
+  pattern:
+    level: "%5p [%X{requestId:-}]"
 
 management:
   endpoints:
