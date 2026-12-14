@@ -1,4 +1,4 @@
-import { Link, NavLink, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '../shared/components/Button';
 import { Avatar } from '../shared/components/Avatar';
 import { Icon } from '../shared/components/Icon';
@@ -11,6 +11,7 @@ export function NavBar() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const category = params.get('category');
+  const onHome = useLocation().pathname === '/';
 
   // Searching from any page lands on the results, keeping the chosen category.
   function search(q: string) {
@@ -62,11 +63,11 @@ export function NavBar() {
 
       <div className="category-strip">
         <nav className="category-strip-inner" aria-label="Categories">
-          <NavLink to="/" end className={() => (!category && !params.get('q') ? 'active' : '')}>
+          <NavLink to="/" end className={() => (onHome && !category && !params.get('q') ? 'active' : '')}>
             All
           </NavLink>
           {CATEGORIES.map((c) => (
-            <NavLink key={c.value} to={`/?category=${c.value}`} className={() => (category === c.value ? 'active' : '')}>
+            <NavLink key={c.value} to={`/?category=${c.value}`} className={() => (onHome && category === c.value ? 'active' : '')}>
               <span aria-hidden="true">{CATEGORY_EMOJI[c.value]}</span> {c.label}
             </NavLink>
           ))}

@@ -12,6 +12,7 @@
   --brand: #111c36;          /* header and primary buttons */
   --brand-2: #1b2b50;        /* category strip, hover */
   --brand-ink: #ffffff;
+  --bubble-mine: #111c36;
   --accent: #f4a30a;         /* the one warm colour: search, sell, calls to action */
   --accent-strong: #dc8f00;
   --accent-ink: #1c1303;
@@ -55,6 +56,7 @@
 
     --brand: #0a0f1d;
     --brand-2: #151e36;
+    --bubble-mine: #2c4ea3;
     --link: #8fb0ff;
 
     --good: #4cd29a;

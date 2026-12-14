@@ -87,6 +87,10 @@
   white-space: nowrap;
 }
 
+.chat-list-item .badge {
+  margin-left: 0.5rem;
+}
+
 .chat-preview {
   overflow: hidden;
   color: var(--ink-2);
@@ -271,7 +275,7 @@
 
 .message.mine {
   align-self: flex-end;
-  background: var(--brand);
+  background: var(--bubble-mine);
   color: #fff;
   border-bottom-left-radius: 16px;
   border-bottom-right-radius: 4px;
