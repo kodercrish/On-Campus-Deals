@@ -39,6 +39,7 @@ describe('AppRoutes', () => {
     vi.mocked(authApi.fetchProviderInfo).mockResolvedValue({ provider: 'microsoft', buttonLabel: 'Sign in with Microsoft' });
     vi.mocked(browseApi.searchListings).mockResolvedValue({ items: [], page: 0, size: 20, totalItems: 0, totalPages: 0 });
     vi.mocked(chatsApi.fetchChats).mockResolvedValue({ items: [], page: 0, size: 20, totalItems: 0, totalPages: 0 });
+    vi.mocked(browseApi.fetchDeals).mockResolvedValue([]);
   });
 
   it('sends a visitor who is not signed in to the login page', async () => {
@@ -54,9 +55,10 @@ describe('AppRoutes', () => {
 
     expect(await screen.findByText('Nothing found')).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: 'Main' });
-    expect(nav).toHaveTextContent('Browse');
+    expect(nav).toHaveTextContent('My listings');
     expect(nav).toHaveTextContent('My chats');
     expect(screen.getByText('Asha')).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Categories' })).toHaveTextContent('Cycles');
     expect(screen.getByText(/version dev/)).toBeInTheDocument();
   });
 
