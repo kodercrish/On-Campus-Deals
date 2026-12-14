@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 
 from app.config import Settings
 from app.main import create_app
-from training import moderation, price
+from training import category, moderation, price
 
 
 @pytest.fixture(scope="session")
@@ -11,6 +11,7 @@ def models_dir(tmp_path_factory):
     folder = tmp_path_factory.mktemp("served-models")
     price.train(folder, rows=2500)
     moderation.train(folder, rows=2500)
+    category.train(folder, rows=2500)
     return folder
 
 

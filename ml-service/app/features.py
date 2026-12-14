@@ -11,3 +11,8 @@ def price_text(title: str, description: str, category: str, condition: str) -> s
 
 def moderation_text(title: str, description: str) -> str:
     return f"{title}. {description}"
+
+
+def category_text(title: str, description: str) -> str:
+    """The title says most about what an item is, so it goes in twice."""
+    return f"{title}. {title}. {description}"
