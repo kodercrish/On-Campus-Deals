@@ -20,6 +20,7 @@ spring:
 
 services:
   auth-url: ${AUTH_SERVICE_URL:http://localhost:8081}
+  ml-url: ${ML_SERVICE_URL:}                  # empty = no ML advice: no price hint, no automatic moderation
 
 minio:
   endpoint: ${MINIO_ENDPOINT:http://localhost:9000}               # as seen from this service
