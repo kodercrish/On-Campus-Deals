@@ -13,6 +13,17 @@ export const CATEGORIES: { value: Category; label: string }[] = [
   { value: 'OTHER', label: 'Other' },
 ];
 
+export const CATEGORY_EMOJI: Record<Category, string> = {
+  BOOKS: '📚',
+  ELECTRONICS: '💻',
+  FURNITURE: '🪑',
+  CYCLES: '🚲',
+  CLOTHING: '👕',
+  SPORTS: '🏏',
+  STATIONERY: '✏️',
+  OTHER: '📦',
+};
+
 export const CONDITIONS: { value: Condition; label: string }[] = [
   { value: 'NEW', label: 'New' },
   { value: 'LIKE_NEW', label: 'Like new' },
