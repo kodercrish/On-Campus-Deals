@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Button } from '../../shared/components/Button';
+import { Icon } from '../../shared/components/Icon';
 
 interface SearchBarProps {
   value: string;
@@ -26,13 +26,14 @@ export function SearchBar({ value, onSearch }: SearchBarProps) {
       <input
         type="search"
         aria-label="Search listings"
-        placeholder="Search for books, cycles, lamps…"
+        placeholder="Search books, cycles, laptops, hoodies…"
         value={text}
         onChange={(event) => setText(event.target.value)}
       />
-      <Button type="submit" variant="primary">
+      <button type="submit" className="search-submit">
+        <Icon name="search" size={17} />
         Search
-      </Button>
+      </button>
     </form>
   );
 }
