@@ -1,0 +1,92 @@
+import time
+
+from fastapi import FastAPI, HTTPException, Request, Response
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+
+from app import metrics
+from app.config import Settings
+from app.features import moderation_text, price_text
+from app.prediction_log import input_hash, log_prediction
+from app.schemas import ModerationRequest, ModerationResponse, PriceRequest, PriceResponse
+from app.store import ModelStore
+
+
+def _needs(store: ModelStore, name: str):
+    model = store.get(name)
+    if model is None:
+        raise HTTPException(status_code=503, detail=f"The {name} model has not been trained yet")
+    return model
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or Settings.from_env()
+    store = ModelStore(settings.models_dir)
+    for name, loaded in store.models.items():
+        metrics.MODEL_INFO.labels(name, loaded.version).set(1)
+
+    app = FastAPI(title="OnCampus Deals ML service")
+    app.state.store = store
+
+    @app.post("/predict/price", response_model=PriceResponse)
+    def predict_price(body: PriceRequest, request: Request) -> PriceResponse:
+        model = _needs(store, "price")
+        started = time.perf_counter()
+        text = price_text(body.title, body.description, body.category, body.condition)
+        suggested = float(model.pipeline.predict([text])[0])
+        metrics.LATENCY.labels("price").observe(time.perf_counter() - started)
+        metrics.PREDICTIONS.labels("price").inc()
+
+        # The range is as wide as the model's typical miss on its test data.
+        spread = min(max(model.metrics.get("mape", 0.2), 0.05), 0.5)
+        result = PriceResponse(suggested_price=_round(suggested), low=_round(suggested * (1 - spread)),
+                               high=_round(suggested * (1 + spread)), model_version=model.version)
+        log_prediction("price", model.version, input_hash(text),
+                       {"suggested_price": result.suggested_price, "category": body.category,
+                        "condition": body.condition}, request_id=request.headers.get("x-request-id"))
+        return result
+
+    @app.post("/moderate", response_model=ModerationResponse)
+    def moderate(body: ModerationRequest, request: Request) -> ModerationResponse:
+        model = _needs(store, "moderation")
+        started = time.perf_counter()
+        text = moderation_text(body.title, body.description)
+        score = float(model.pipeline.predict_proba([text])[0][1])
+        metrics.LATENCY.labels("moderation").observe(time.perf_counter() - started)
+        metrics.PREDICTIONS.labels("moderation").inc()
+        metrics.SCORE.observe(score)
+
+        flagged = score >= settings.moderation_threshold
+        if flagged:
+            metrics.FLAGGED.inc()
+        result = ModerationResponse(flagged=flagged, score=round(score, 4), model_version=model.version)
+        log_prediction("moderation", model.version, input_hash(text),
+                       {"flagged": flagged, "score": result.score}, request_id=request.headers.get("x-request-id"))
+        return result
+
+    @app.get("/healthz")
+    def liveness() -> dict:
+        return {"status": "ok"}
+
+    @app.get("/readyz")
+    def readiness(response: Response) -> dict:
+        if not store.ready:
+            response.status_code = 503
+        return {"ready": store.ready, "models": {name: m.version for name, m in store.models.items()}}
+
+    @app.get("/version")
+    def version() -> dict:
+        return {name: {"version": m.version, "metrics": m.metrics} for name, m in store.models.items()}
+
+    @app.get("/metrics")
+    def prometheus() -> Response:
+        return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+    return app
+
+
+def _round(value: float) -> float:
+    """Prices are shown in whole tens of rupees, never negative."""
+    return float(max(10, round(value / 10) * 10))
+
+
+app = create_app()
