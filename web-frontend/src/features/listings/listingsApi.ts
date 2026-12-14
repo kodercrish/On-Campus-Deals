@@ -1,5 +1,5 @@
 import { http } from '../../lib/httpClient';
-import type { ListingInput, ListingResponse } from '../../shared/types';
+import type { ListingInput, ListingResponse, PriceSuggestion, PriceSuggestionInput } from '../../shared/types';
 
 export function createListing(input: ListingInput): Promise<ListingResponse> {
   return http.post<ListingResponse>('/api/listings', input);
@@ -20,4 +20,9 @@ export function relist(listingId: string): Promise<ListingResponse> {
 
 export function removeListing(listingId: string): Promise<void> {
   return http.delete<void>(`/api/listings/${listingId}`);
+}
+
+/** A price hint for the sell form. */
+export function fetchPriceSuggestion(input: PriceSuggestionInput): Promise<PriceSuggestion> {
+  return http.post<PriceSuggestion>('/api/listings/price-suggestion', input);
 }

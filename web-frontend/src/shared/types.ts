@@ -89,6 +89,17 @@ export interface ListingResponse extends ListingInput {
   updatedAt: string;
 }
 
+/** What the sell form asks the price hint about. */
+export type PriceSuggestionInput = Pick<ListingInput, 'title' | 'description' | 'category' | 'condition'>;
+
+/** available is false when there is no hint (the advice service is off or down). */
+export interface PriceSuggestion {
+  available: boolean;
+  suggestedPrice: number | null;
+  low: number | null;
+  high: number | null;
+}
+
 export interface UploadPermit {
   mediaId: string;
   uploadUrl: string;
