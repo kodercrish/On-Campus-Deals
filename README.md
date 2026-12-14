@@ -2,37 +2,94 @@
 
 A marketplace where students of one campus buy and sell items with each other. Students list items with photos and a video, browse and search other students' listings, and chat live with the seller.
 
-> **Status:** design phase. The architecture and software design are documented in `docs/`; the service folders hold placeholders for the implementation.
+> **Status:** the app (v1 features) is built and tested locally. The deployment pipeline (Jenkins, Docker Hub, Ansible, Kubernetes, ELK) is not built yet. Design docs are in `docs/`.
 
 ## Architecture
 
-Microservice architecture behind a single API Gateway. The browser only talks to the gateway.
+Microservices behind a single API Gateway. The browser only talks to the gateway.
 
-| ID | Application | Folder | Stack | Storage |
-|---|---|---|---|---|
-| A01 | Web Frontend | `web-frontend/` | React + TypeScript (Vite), served by Nginx | none |
-| A02 | API Gateway | `api-gateway/` | Java, Spring Cloud Gateway | none (stateless) |
-| A03 | Auth Service | `auth-service/` | Java, Spring Boot | `auth_db` (PostgreSQL) |
-| A04 | Marketplace Service | `marketplace-service/` | Java, Spring Boot | `marketplace_db` (PostgreSQL), MinIO |
-| A05 | Chat Service | `chat-service/` | Java, Spring Boot | `chat_db` (PostgreSQL), Redis (pub/sub) |
+| ID | Application | Folder | Stack | Storage | Port |
+|---|---|---|---|---|---|
+| A01 | Web Frontend | `web-frontend/` | React, TypeScript, Vite, served by Nginx | none | 5173 (dev) |
+| A02 | API Gateway | `api-gateway/` | Java 21, Spring Cloud Gateway | none | 8080 |
+| A03 | Auth Service | `auth-service/` | Java 21, Spring Boot | `auth_db` (PostgreSQL) | 8081 |
+| A04 | Marketplace Service | `marketplace-service/` | Java 21, Spring Boot | `marketplace_db` (PostgreSQL), MinIO | 8082 |
+| A05 | Chat Service | `chat-service/` | Java 21, Spring Boot, WebSocket | `chat_db` (PostgreSQL), Redis | 8083 |
+| A06 | ML Service | `ml-service/` | Python, FastAPI, scikit-learn, MLflow | model files | 8090 |
 
-Each service owns its own database (database per service) and the whole system runs on Kubernetes (`infrastructure/`).
+The ML service gives a price suggestion and listing moderation. It is optional: with it off, the price hint is hidden and nothing is moderated automatically (see `ml-service/README.md`; the models train on synthetic data).
+
+## Run it locally
+
+You need Docker Desktop, JDK 21 or newer, Node 22, and Python 3.12 or newer.
+
+1. **Infrastructure** (PostgreSQL with the three databases, Redis, MinIO):
+
+       docker compose up -d
+
+2. **Backend services**, each in its own terminal from the service folder:
+
+       cd auth-service
+       SPRING_PROFILES_ACTIVE=local mvn spring-boot:run     # dev login, cookies without https
+
+       cd marketplace-service
+       ML_SERVICE_URL=http://localhost:8090 mvn spring-boot:run   # leave ML_SERVICE_URL out to run without ML
+
+       cd chat-service
+       mvn spring-boot:run                                   # CHAT_BROKER=local runs without Redis
+
+       cd api-gateway
+       mvn spring-boot:run
+
+   On Windows with an older default JDK, set `JAVA_HOME` to JDK 21+ first. On JDK 26 add `-DargLine=-Dnet.bytebuddy.experimental=true` to `mvn test`.
+
+3. **ML service** (optional):
+
+       cd ml-service
+       python -m venv .venv && .venv/Scripts/activate        # bin/activate on Linux and macOS
+       pip install -r requirements-dev.txt
+       python -m training.train_all
+       uvicorn app.main:app --port 8090
+
+4. **Frontend:**
+
+       cd web-frontend
+       npm install
+       npm run dev
+
+5. Open **http://localhost:8080** (the gateway, not 5173). On the login page the dev login lets you type any email to sign in as that user. Use two browser profiles to chat between two users.
+
+6. **Sample data** (optional, with everything running): `bash scripts/seed.sh` creates three users with listings and a chat.
+
+## Tests
+
+| Where | Command |
+|---|---|
+| each Java service | `mvn test` (the database tests start their own PostgreSQL, no Docker needed) |
+| `web-frontend` | `npm test`, `npm run lint`, `npm run build` |
+| `ml-service` | `pytest` |
+
+## Configuration
+
+Everything is set by environment variables with local defaults (see each service's `application.yml`). A real deployment needs `MS_TENANT_ID`, `MS_CLIENT_ID`, `MS_CLIENT_SECRET`, `MS_REDIRECT_URI`, `JWT_PRIVATE_KEY` and `LOGIN_STATE_SECRET` for auth. The dev login (`AUTH_PROVIDER=dev`) must never be enabled outside local use.
 
 ## Repository layout
 
 ```
-api-gateway/          A02 · src/, tests/
-auth-service/         A03 · src/, tests/
-marketplace-service/  A04 · src/, tests/
-chat-service/         A05 · src/, tests/
-web-frontend/         A01 · src/, tests/
-infrastructure/       deployment config
+api-gateway/          A02
+auth-service/         A03
+marketplace-service/  A04
+chat-service/         A05
+ml-service/           A06
+web-frontend/         A01
+infrastructure/       local database setup (Kubernetes config comes with the pipeline)
+scripts/              seed data
 docs/                 architecture and software design
 ```
 
 ## Documentation
 
-- `docs/architecture details/`: feature and module tables, plus `application architecture/application_architecture.pdf` (architecture style, justification and data management for each application).
+- `docs/architecture details/`: feature and module tables, plus `application architecture/application_architecture.pdf`.
 - `docs/software design/<application>/`: class diagrams, design patterns and flows, with a `README.md` per application:
   [api-gateway](docs/software%20design/api-gateway/README.md) ·
   [auth-service](docs/software%20design/auth-service/README.md) ·
