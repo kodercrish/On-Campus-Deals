@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { Avatar } from '../../shared/components/Avatar';
+import { StatusBadge } from '../../shared/components/StatusBadge';
 import { categoryLabel, conditionLabel } from '../../shared/constants';
 import { formatPrice } from '../../shared/format';
-import { StatusBadge } from '../../shared/components/StatusBadge';
 import type { ListingCard } from '../../shared/types';
+import { DealBadge } from './DealMeter';
 
 interface ListingCardItemProps {
   listing: ListingCard;
@@ -13,6 +15,7 @@ interface ListingCardItemProps {
 
 /** One listing in a list: photo, title, price and who is selling it. */
 export function ListingCardItem({ listing, actions }: ListingCardItemProps) {
+  const unavailable = listing.status !== 'ACTIVE';
   return (
     <li className="listing-card">
       <Link to={`/listings/${listing.id}`}>
@@ -20,17 +23,29 @@ export function ListingCardItem({ listing, actions }: ListingCardItemProps) {
           {listing.thumbnailUrl ? (
             <img src={listing.thumbnailUrl} alt="" loading="lazy" />
           ) : (
-            <span className="muted small">No photo</span>
+            <span className="no-photo">No photo</span>
           )}
+          <div className="listing-card-flags">
+            <DealBadge price={listing.price} deal={listing.deal} />
+          </div>
+          {unavailable && <span className="sold-ribbon">{listing.status === 'SOLD' ? 'Sold' : 'Removed'}</span>}
         </div>
         <div className="listing-card-body">
           <h3>{listing.title}</h3>
           <p className="price">{formatPrice(listing.price)}</p>
-          <p className="muted small">
-            {categoryLabel(listing.category)} · {conditionLabel(listing.condition)}
+          <div className="listing-card-meta">
+            <span className="pill">{conditionLabel(listing.condition)}</span>
+            <span className="pill">{categoryLabel(listing.category)}</span>
+          </div>
+          <p className="listing-card-seller">
+            <Avatar name={listing.ownerName} />
+            <span>Sold by {listing.ownerName}</span>
           </p>
-          <p className="muted small">Sold by {listing.ownerName}</p>
-          {listing.status !== 'ACTIVE' && <StatusBadge status={listing.status} />}
+          {unavailable && (
+            <span className="visually-hidden">
+              <StatusBadge status={listing.status} />
+            </span>
+          )}
         </div>
       </Link>
       {actions && <div className="listing-card-actions">{actions}</div>}

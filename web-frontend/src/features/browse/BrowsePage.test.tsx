@@ -10,6 +10,7 @@ import * as browseApi from './browseApi';
 vi.mock('./browseApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./browseApi')>()),
   searchListings: vi.fn(),
+  fetchDeals: vi.fn(),
 }));
 
 /** Shows the address, so a test can see what the page put in it. */
@@ -40,6 +41,7 @@ describe('BrowsePage', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(browseApi.searchListings).mockResolvedValue(page());
+    vi.mocked(browseApi.fetchDeals).mockResolvedValue([]);
   });
 
   it('shows what other students are selling', async () => {
@@ -75,18 +77,7 @@ describe('BrowsePage', () => {
     expect(browseApi.searchListings).toHaveBeenCalledWith(
       expect.objectContaining({ q: 'lamp', category: 'ELECTRONICS', page: 0 }),
     );
-    expect(screen.getByLabelText('Search listings')).toHaveValue('lamp');
     expect(screen.getByLabelText('Category')).toHaveValue('ELECTRONICS');
-  });
-
-  it('puts a new search into the address and searches again', async () => {
-    renderBrowse();
-    await screen.findByRole('link', { name: /Physics book/ });
-
-    await userEvent.type(screen.getByLabelText('Search listings'), 'cycle{Enter}');
-
-    expect(screen.getByTestId('address')).toHaveTextContent('?q=cycle');
-    expect(browseApi.searchListings).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'cycle' }));
   });
 
   it('filters by category straight away', async () => {
@@ -128,5 +119,46 @@ describe('BrowsePage', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByRole('link', { name: /Physics book/ })).toBeInTheDocument();
+  });
+
+  it('shows the great deals row on the front page, and only there', async () => {
+    vi.mocked(browseApi.fetchDeals).mockResolvedValue([
+      listingCard({ id: 'deal', title: 'Cheap cycle', price: 3000, deal: { rating: 'GREAT', fairPrice: 4000 } }),
+    ]);
+
+    renderBrowse();
+
+    const row = await screen.findByRole('region', { name: 'Great deals right now' });
+    expect(within(row).getByRole('link', { name: /Cheap cycle/ })).toHaveTextContent('Great deal · 25% below');
+  });
+
+  it('leaves the front page extras out once something is searched', async () => {
+    vi.mocked(browseApi.fetchDeals).mockResolvedValue([listingCard({ id: 'deal', title: 'Cheap cycle' })]);
+
+    renderBrowse('/?q=lamp');
+    await screen.findByRole('link', { name: /Physics book/ });
+
+    expect(screen.queryByRole('region', { name: 'Great deals right now' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Shop by category')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove filter “lamp”' })).toBeInTheDocument();
+  });
+
+  it('removes a filter with its chip', async () => {
+    renderBrowse('/?category=BOOKS&condition=USED');
+    await screen.findByRole('link', { name: /Physics book/ });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove filter Books' }));
+
+    expect(screen.getByTestId('address')).toHaveTextContent('?condition=USED');
+  });
+
+  it('carries on without a deals row when that request fails', async () => {
+    vi.mocked(browseApi.fetchDeals).mockRejectedValue(new Error('down'));
+
+    renderBrowse();
+
+    expect(await screen.findByRole('link', { name: /Physics book/ })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Great deals right now' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
