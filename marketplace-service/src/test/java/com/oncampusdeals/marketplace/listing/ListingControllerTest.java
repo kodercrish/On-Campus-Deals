@@ -22,6 +22,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.oncampusdeals.marketplace.advice.ListingModeration;
 import com.oncampusdeals.marketplace.common.ApiException;
 
 @WebMvcTest(ListingController.class)
@@ -34,6 +35,8 @@ class ListingControllerTest {
     private MockMvc mvc;
     @MockitoBean
     private ListingService service;
+    @MockitoBean
+    private ListingModeration moderation;
 
     private final UUID user = UUID.randomUUID();
 
@@ -168,5 +171,31 @@ class ListingControllerTest {
     void anIdThatIsNotAUuidIsABadRequest() throws Exception {
         mvc.perform(delete("/api/listings/not-a-uuid").header("X-User-Id", user.toString()))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void aListingTheModerationModelRejectsIsNotSavedAndTheSellerIsToldWhy() throws Exception {
+        org.mockito.Mockito.doThrow(new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "LISTING_REJECTED", "Please change it"))
+                .when(moderation).requireAllowed("Hero cycle", "Barely used");
+
+        mvc.perform(post("/api/listings").header("X-User-Id", user.toString())
+                        .contentType(MediaType.APPLICATION_JSON).content(VALID))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("LISTING_REJECTED"));
+
+        org.mockito.Mockito.verifyNoInteractions(service);
+    }
+
+    @Test
+    void anEditIsCheckedByModerationToo() throws Exception {
+        UUID id = UUID.randomUUID();
+        org.mockito.Mockito.doThrow(new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "LISTING_REJECTED", "Please change it"))
+                .when(moderation).requireAllowed("Hero cycle", "Barely used");
+
+        mvc.perform(put("/api/listings/{id}", id).header("X-User-Id", user.toString())
+                        .contentType(MediaType.APPLICATION_JSON).content(VALID))
+                .andExpect(status().isUnprocessableEntity());
+
+        org.mockito.Mockito.verifyNoInteractions(service);
     }
 }

@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.oncampusdeals.marketplace.advice.ListingModeration;
 import com.oncampusdeals.marketplace.common.CurrentUser;
 
 import jakarta.validation.Valid;
@@ -22,20 +23,25 @@ import jakarta.validation.Valid;
 public class ListingController {
 
     private final ListingService service;
+    private final ListingModeration moderation;
 
-    public ListingController(ListingService service) {
+    public ListingController(ListingService service, ListingModeration moderation) {
         this.service = service;
+        this.moderation = moderation;
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ListingResponse create(@CurrentUser UUID userId, @Valid @RequestBody ListingRequest request) {
+        // Checked here, before the transaction starts, so no database connection waits on the ML service.
+        moderation.requireAllowed(request.title(), request.description());
         return ListingResponse.from(service.create(userId, request));
     }
 
     @PutMapping("/{id}")
     public ListingResponse edit(@CurrentUser UUID userId, @PathVariable UUID id,
             @Valid @RequestBody ListingRequest request) {
+        moderation.requireAllowed(request.title(), request.description());
         return ListingResponse.from(service.edit(id, userId, request));
     }
 
