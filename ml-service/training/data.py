@@ -8,7 +8,7 @@ import math
 import random
 from dataclasses import dataclass
 
-from app.features import moderation_text, price_text
+from app.features import category_text, moderation_text, price_text
 
 CONDITION_FACTOR = {"NEW": 1.0, "LIKE_NEW": 0.75, "USED": 0.5}
 
@@ -26,38 +26,47 @@ CATEGORY_BASE = {
 
 CATALOG = {
     "BOOKS": [
-        ("Engineering Physics textbook", 1.0), ("Data Structures and Algorithms book", 1.3),
-        ("Organic Chemistry textbook", 1.6), ("Calculus problem book", 0.9), ("GATE preparation guide", 1.1),
-        ("Operating Systems concepts book", 1.4), ("Novel paperback", 0.5), ("Advanced Engineering Mathematics", 1.5),
+        ("Engineering Physics textbook", 1.86), ("Data Structures and Algorithms book", 2.23),
+        ("Organic Chemistry textbook", 3.43), ("Calculus problem book", 1.57), ("GATE preparation guide", 2.57),
+        ("Operating Systems concepts book", 2.43), ("Advanced Engineering Mathematics", 3.14),
+        ("Novel paperback", 0.85), ("Let Us C programming book", 1.37), ("Digital Electronics textbook", 2),
+        ("Thermodynamics textbook", 2.14), ("English grammar and composition", 1),
     ],
     "ELECTRONICS": [
-        ("Scientific calculator", 0.4), ("Bluetooth headphones", 0.8), ("Laptop 8GB RAM", 7.0),
-        ("Desk lamp LED", 0.3), ("Power bank 10000mAh", 0.4), ("Raspberry Pi kit", 1.2),
-        ("Monitor 24 inch", 2.2), ("Smartphone", 5.0), ("Mechanical keyboard", 1.0), ("Wireless mouse", 0.25),
+        ("Scientific calculator", 0.37), ("Bluetooth headphones", 0.83), ("Laptop 8GB RAM", 7.33),
+        ("Desk lamp LED", 0.3), ("Power bank 10000mAh", 0.4), ("Raspberry Pi kit", 1.2), ("Monitor 24 inch", 2.2),
+        ("Smartphone", 5), ("Mechanical keyboard", 1), ("Wireless mouse", 0.25), ("Arduino starter kit", 0.6),
+        ("Tablet 10 inch", 4.67), ("Portable Bluetooth speaker", 0.73), ("Earphones with mic", 0.2),
+        ("Webcam 1080p", 0.6), ("Table fan", 0.6),
     ],
     "FURNITURE": [
         ("Study table", 1.5), ("Plastic chair", 0.4), ("Bookshelf", 1.2), ("Single mattress", 1.4),
-        ("Folding bed", 1.0), ("Steel wardrobe", 2.5),
+        ("Folding bed", 1), ("Steel wardrobe", 2.5), ("Office chair", 1.8), ("Bean bag", 0.72), ("Shoe rack", 0.36),
+        ("Wall mirror", 0.28),
     ],
     "CYCLES": [
-        ("Hero Sprint cycle", 1.0), ("Gear cycle 21 speed", 1.8), ("Mountain bike", 2.4),
-        ("Ladies cycle", 0.8), ("Kids cycle", 0.5),
+        ("Hero Sprint cycle", 1.1), ("Gear cycle 21 speed", 1.8), ("Mountain bike", 2.4), ("Ladies cycle", 0.8),
+        ("Kids cycle", 0.5), ("Bicycle helmet", 0.24), ("Cycle lock", 0.1), ("Cycle pump", 0.08),
     ],
     "CLOTHING": [
-        ("Hoodie", 1.0), ("Jeans", 1.1), ("Formal shirt", 0.8), ("Sports jacket", 1.8),
-        ("Lab coat", 0.5), ("Sneakers", 2.0),
+        ("Hoodie", 1.71), ("Jeans", 2.36), ("Formal shirt", 1.57), ("Sports jacket", 3.21), ("Lab coat", 0.71),
+        ("Sneakers", 4.29), ("Formal shoes", 3.57), ("Winter jacket", 5), ("T-shirt combo pack", 1.14),
+        ("Kurta", 1.29),
     ],
     "SPORTS": [
-        ("Cricket bat", 1.5), ("Badminton racket", 1.0), ("Football", 0.7), ("Tennis racket", 1.6),
-        ("Gym dumbbells set", 1.3), ("Yoga mat", 0.5),
+        ("Cricket bat", 2.5), ("Badminton racket", 1.25), ("Football", 0.75), ("Tennis racket", 2),
+        ("Gym dumbbells set", 1.25), ("Yoga mat", 0.58), ("Skipping rope", 0.21), ("Basketball", 0.92),
+        ("Table tennis bat set", 0.67), ("Chess set", 0.5), ("Carrom board", 1.25), ("Shuttlecock tube", 0.38),
     ],
     "STATIONERY": [
-        ("Notebook pack", 0.8), ("Geometry box", 0.6), ("Drafter", 1.2), ("Fountain pen", 1.0),
-        ("Highlighter set", 0.5),
+        ("Notebook pack", 2.67), ("Geometry box", 2), ("Drafter", 6), ("Fountain pen", 5.33),
+        ("Highlighter set", 1.67), ("Sketch pen set", 2.33), ("A3 drawing board", 4.67), ("Stapler and punch", 1.67),
+        ("Sticky notes pack", 1), ("Pen stand and organiser", 2),
     ],
     "OTHER": [
-        ("Bucket and mug set", 0.4), ("Electric kettle", 1.2), ("Extension board", 0.6),
-        ("Backpack", 1.5), ("Suitcase trolley", 3.0), ("Water bottle", 0.3),
+        ("Bucket and mug set", 0.44), ("Electric kettle", 1.88), ("Extension board", 0.88), ("Backpack", 2.5),
+        ("Suitcase trolley", 5.62), ("Steel water bottle", 0.62), ("Induction cooktop", 3.12), ("Clothes iron", 1.5),
+        ("Room heater", 2.5), ("Padlock set", 0.38), ("Clothes hangers set", 0.31), ("Lunch box", 0.62),
     ],
 }
 
@@ -157,3 +166,21 @@ def make_moderation_examples(count: int, seed: int = 42, violation_rate: float =
             labels.append(0)
         texts.append(moderation_text(title, description))
     return texts, labels
+
+
+def make_category_examples(count: int, seed: int = 42) -> tuple[list[str], list[str], list[str]]:
+    """Texts, their categories, and which item each one is about (so tests can keep an item out of training)."""
+    rng = random.Random(seed)
+    texts: list[str] = []
+    labels: list[str] = []
+    items: list[str] = []
+    for _ in range(count):
+        category = rng.choice(list(CATALOG))
+        item, _ = rng.choice(CATALOG[category])
+        condition = rng.choice(list(CONDITION_FACTOR))
+        title = item if rng.random() < 0.6 else f"{item} - {condition.replace('_', ' ').lower()}"
+        sentences = [rng.choice(CONDITION_SENTENCES[condition])] + rng.sample(EXTRA_SENTENCES, k=rng.randint(0, 2))
+        texts.append(category_text(title, " ".join(sentences)))
+        labels.append(category)
+        items.append(item)
+    return texts, labels, items

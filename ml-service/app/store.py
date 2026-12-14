@@ -5,7 +5,7 @@ from pathlib import Path
 
 import joblib
 
-MODEL_NAMES = ("price", "moderation")
+MODEL_NAMES = ("price", "moderation", "category")
 
 
 @dataclass(frozen=True)

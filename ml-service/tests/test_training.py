@@ -70,6 +70,16 @@ def test_a_worse_model_does_not_replace_the_current_one(trained, tmp_path):
 def test_the_command_line_trains_and_reports(tmp_path, capsys):
     results = main(["--models-dir", str(tmp_path / "m"), "--rows", "1500", "--no-mlflow"])
 
-    assert [r.name for r in results] == ["price", "moderation"]
+    assert [r.name for r in results] == ["price", "moderation", "category"]
     output = capsys.readouterr().out
-    assert "price:" in output and "moderation:" in output
+    assert "price:" in output and "moderation:" in output and "category:" in output
+
+
+def test_the_category_model_is_scored_on_items_it_has_not_seen(tmp_path):
+    from training import category
+
+    result = category.train(tmp_path, NullTracker(), rows=2500)
+
+    assert result.promoted
+    assert 0.3 < result.metrics["accuracy"] < 1.0      # unseen items are hard, so a perfect score would be a bug
+    assert category.train(tmp_path, NullTracker(), rows=2500).promoted is False    # the same model is not "better"
