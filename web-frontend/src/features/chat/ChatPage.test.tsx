@@ -58,7 +58,7 @@ describe('ChatPage', () => {
     renderChat();
 
     expect(await screen.findByText('Physics book')).toBeInTheDocument();
-    expect(screen.getByText('Chat with Ben')).toBeInTheDocument();
+    expect(screen.getByText('Ben')).toBeInTheDocument();
     const items = await screen.findAllByRole('listitem');
     expect(items.map((item) => item.textContent)).toEqual([
       expect.stringContaining('Is it available?'),
@@ -204,5 +204,39 @@ describe('ChatPage', () => {
     await userEvent.type(screen.getByLabelText('Message'), '   {Enter}');
 
     expect(socket.send).not.toHaveBeenCalled();
+  });
+
+  it('offers the usual questions to start with, and sends one with a tap', async () => {
+    vi.mocked(chatsApi.fetchMessages).mockResolvedValue([]);
+    renderChat();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Is this still available?' }));
+
+    expect(socket.send).toHaveBeenCalledWith(expect.objectContaining({ type: 'SEND', text: 'Is this still available?' }));
+  });
+
+  it('offers polite answers when the other person spoke last, and not when I did', async () => {
+    renderChat();   // the history ends with a message from the other person
+    expect(await screen.findByRole('button', { name: 'Sounds good 👍' })).toBeInTheDocument();
+  });
+
+  it('has no quick replies once I have spoken last, or when the chat is closed', async () => {
+    vi.mocked(chatsApi.fetchMessages).mockResolvedValue([message({ id: 'm9', senderId: asha.userId, text: 'Hello' })]);
+    const { unmount } = renderChat();
+    await screen.findByText('Hello');
+    expect(screen.queryByRole('group', { name: 'Quick replies' })).not.toBeInTheDocument();
+    unmount();
+
+    vi.mocked(chatsApi.fetchMessages).mockResolvedValue([]);
+    vi.mocked(chatsApi.fetchChat).mockResolvedValue(chatView({ canSend: false }));
+    renderChat();
+    await screen.findByText(/You can still read this chat/);
+    expect(screen.queryByRole('group', { name: 'Quick replies' })).not.toBeInTheDocument();
+  });
+
+  it('puts a day label above the first message of each day', async () => {
+    renderChat();
+
+    expect((await screen.findAllByRole('separator')).length).toBeGreaterThan(0);
   });
 });

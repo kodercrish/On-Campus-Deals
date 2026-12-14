@@ -38,6 +38,14 @@ export interface Page<T> {
 
 // ---- listings ----
 
+/** How a price compares with what the model thinks the item is worth. */
+export type DealRating = 'GREAT' | 'FAIR' | 'HIGH';
+
+export interface Deal {
+  rating: DealRating;
+  fairPrice: number;
+}
+
 export interface ListingCard {
   id: string;
   title: string;
@@ -49,6 +57,14 @@ export interface ListingCard {
   ownerId: string;
   ownerName: string;
   createdAt: string;
+  /** Missing when the advice service has no opinion. */
+  deal?: Deal | null;
+}
+
+/** The ML service's view of one listing: is the price fair, and what else is like it. */
+export interface ListingInsights {
+  deal: Deal | null;
+  similar: ListingCard[];
 }
 
 export interface MediaView {
@@ -98,6 +114,13 @@ export interface PriceSuggestion {
   suggestedPrice: number | null;
   low: number | null;
   high: number | null;
+}
+
+/** The model's guess at a category. available is false when there is no guess. */
+export interface CategorySuggestion {
+  available: boolean;
+  category: Category | null;
+  confidence: number | null;
 }
 
 export interface UploadPermit {

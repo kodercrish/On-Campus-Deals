@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Button } from '../../shared/components/Button';
+import { Icon } from '../../shared/components/Icon';
 import { formatPrice } from '../../shared/format';
 import type { PriceSuggestion, PriceSuggestionInput } from '../../shared/types';
 
@@ -29,10 +30,13 @@ export function PriceHint({ input, onSuggest, onUse }: PriceHintProps) {
   }
 
   return (
-    <div className="price-hint">
-      <Button disabled={!input || state.kind === 'loading'} onClick={() => void ask()}>
-        {state.kind === 'loading' ? 'Thinking…' : 'Suggest a price'}
-      </Button>
+    <div className="ai-hint price-hint">
+      <Icon name="zap" size={20} />
+      <div>
+        <Button disabled={!input || state.kind === 'loading'} onClick={() => void ask()}>
+          {state.kind === 'loading' ? 'Thinking…' : 'Suggest a price'}
+        </Button>
+      </div>
       {!input && <span className="muted small"> Fill in the title, category and condition first.</span>}
       {state.kind === 'none' && <span className="muted small"> No suggestion available right now.</span>}
       {state.kind === 'found' && (

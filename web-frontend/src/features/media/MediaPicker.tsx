@@ -1,5 +1,6 @@
-import { useId, useState, type ChangeEvent } from 'react';
+import { useEffect, useId, useState, type ChangeEvent } from 'react';
 import { Button } from '../../shared/components/Button';
+import { Icon } from '../../shared/components/Icon';
 import { ACCEPT, MAX_VIDEO_SECONDS, checkFile, ruleFor, type MediaCounts } from './mediaRules';
 import { readVideoDuration } from './videoDuration';
 
@@ -41,8 +42,10 @@ export function MediaPicker({ files, onChange, existing = { IMAGE: 0, VIDEO: 0 }
 
   return (
     <div className="media-picker">
-      <label htmlFor={inputId} className="btn btn-secondary">
-        Add photos or a video
+      <label htmlFor={inputId} className="dropzone">
+        <Icon name="image" size={26} />
+        <strong>Add photos or a video</strong>
+        <span className="small">Click to choose files</span>
       </label>
       <input
         id={inputId}
@@ -53,7 +56,9 @@ export function MediaPicker({ files, onChange, existing = { IMAGE: 0, VIDEO: 0 }
         disabled={disabled}
         onChange={(event) => void handleChoose(event)}
       />
-      <p className="muted small">Up to 5 photos (5 MB each) and 1 video (50 MB, about a minute).</p>
+      <p className="muted small" style={{ marginTop: '0.6rem' }}>
+        Up to 5 photos (5 MB each) and 1 video (50 MB, about a minute).
+      </p>
 
       {problems.length > 0 && (
         <ul className="problems" role="alert">
@@ -67,6 +72,7 @@ export function MediaPicker({ files, onChange, existing = { IMAGE: 0, VIDEO: 0 }
         <ul className="staged-files">
           {files.map((file) => (
             <li key={`${file.name}-${file.size}-${file.lastModified}`}>
+              <StagedThumb file={file} />
               <span>{file.name}</span>
               <Button
                 variant="link"
@@ -81,6 +87,21 @@ export function MediaPicker({ files, onChange, existing = { IMAGE: 0, VIDEO: 0 }
       )}
     </div>
   );
+}
+
+/** A small preview of a chosen photo. Videos and unreadable files just get a grey box. */
+function StagedThumb({ file }: { file: File }) {
+  const [url, setUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!file.type.startsWith('image/') || typeof FileReader === 'undefined') return;
+    const reader = new FileReader();
+    reader.onload = () => setUrl(typeof reader.result === 'string' ? reader.result : null);
+    reader.readAsDataURL(file);
+    return () => reader.abort();
+  }, [file]);
+
+  return url ? <img className="staged-thumb" src={url} alt="" /> : <div className="staged-thumb" />;
 }
 
 /** Only videos are checked: they must be about a minute or shorter. */

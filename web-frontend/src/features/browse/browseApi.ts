@@ -1,5 +1,5 @@
 import { http } from '../../lib/httpClient';
-import type { ListingCard, ListingDetails, Page, SearchCriteria } from '../../shared/types';
+import type { ListingCard, ListingDetails, ListingInsights, Page, SearchCriteria } from '../../shared/types';
 
 /** The query string for a search. Empty filters are left out. */
 export function toQueryString(criteria: SearchCriteria): string {
@@ -25,4 +25,14 @@ export function fetchListing(listingId: string): Promise<ListingDetails> {
 /** The signed-in user's own active and sold listings. */
 export function fetchMyListings(): Promise<ListingCard[]> {
   return http.get<ListingCard[]>('/api/listings/mine');
+}
+
+/** Is the price fair, and which other listings are like this one. */
+export function fetchInsights(listingId: string): Promise<ListingInsights> {
+  return http.get<ListingInsights>(`/api/listings/${listingId}/insights`);
+}
+
+/** Listings priced well below what the model thinks they are worth. */
+export function fetchDeals(limit = 8): Promise<ListingCard[]> {
+  return http.get<ListingCard[]>(`/api/listings/deals?limit=${limit}`);
 }

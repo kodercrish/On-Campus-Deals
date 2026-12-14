@@ -1,0 +1,267 @@
+/* Sell and edit forms, the photo picker, My listings, and the sign-in page. */
+.form-card {
+  padding: 1.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  box-shadow: var(--shadow-s);
+}
+
+.form-section + .form-section {
+  margin-top: 1.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--line);
+}
+
+.form-section > h2 {
+  margin-bottom: 1rem;
+  font-size: 1.05rem;
+}
+
+.form-hint {
+  margin: -0.4rem 0 1rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.form-actions {
+  display: flex;
+  justify-content: end;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+.price-input {
+  position: relative;
+}
+
+.price-input > span {
+  position: absolute;
+  top: 50%;
+  left: 0.85rem;
+  color: var(--muted);
+  font-weight: 700;
+  transform: translateY(-50%);
+}
+
+.price-input input {
+  padding-left: 1.9rem;
+  font-weight: 700;
+}
+
+/* ---- the ML helpers on the sell form ---- */
+
+.ai-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.9rem;
+  margin: 0 0 1rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--info-bg);
+  font-size: 0.9rem;
+}
+
+.ai-hint .icon {
+  color: var(--accent-strong);
+}
+
+.ai-hint p {
+  flex: 1;
+  min-width: 14rem;
+}
+
+.price-hint {
+  margin-bottom: 1rem;
+}
+
+.category-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: -0.4rem 0 1rem;
+  font-size: 0.85rem;
+}
+
+/* ---- photos ---- */
+
+.dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 1.6rem 1rem;
+  border: 2px dashed var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--muted);
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.dropzone:hover,
+.media-picker:focus-within .dropzone {
+  border-color: var(--accent);
+  background: var(--warn-bg);
+}
+
+.dropzone strong {
+  color: var(--ink);
+}
+
+.staged-files {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 0.7rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.staged-files li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.staged-thumb {
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+  object-fit: cover;
+  width: 100%;
+}
+
+.staged-files span {
+  overflow: hidden;
+  font-size: 0.78rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.upload-status {
+  display: grid;
+  gap: 0.5rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.upload-status li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.85rem;
+}
+
+progress {
+  width: 40%;
+  accent-color: var(--accent);
+}
+
+/* ---- my listings ---- */
+
+.listing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.listing-actions .btn {
+  padding: 0.35rem 0.8rem;
+  font-size: 0.82rem;
+}
+
+.buy-box .listing-actions .btn {
+  padding: 0.55rem 1.05rem;
+  font-size: 0.95rem;
+}
+
+/* ---- sign in ---- */
+
+.login-page {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  min-height: 100vh;
+}
+
+.login-art {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 3rem;
+  background:
+    radial-gradient(700px 360px at 100% 0%, rgb(244 163 10 / 36%), transparent 60%),
+    linear-gradient(150deg, var(--brand), #223a72);
+  color: #fff;
+}
+
+.login-art h2 {
+  max-width: 16ch;
+  font-size: clamp(2rem, 3.6vw, 3rem);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+}
+
+.login-art h2 em {
+  font-style: normal;
+  color: var(--accent);
+}
+
+.login-art ul {
+  display: grid;
+  gap: 0.9rem;
+  margin: 2rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: rgb(255 255 255 / 80%);
+}
+
+.login-art li {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.login-art li .icon {
+  color: var(--accent);
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1rem;
+  width: 100%;
+  max-width: 400px;
+  margin: 0 auto;
+  padding: 2rem 1.5rem;
+}
+
+.login-form h1 {
+  font-size: 1.9rem;
+}
+
+.login-form .btn {
+  margin-top: 0.4rem;
+}
+
+@media (max-width: 860px) {
+  .login-page {
+    grid-template-columns: 1fr;
+  }
+
+  .login-art {
+    padding: 1.75rem 1.5rem;
+  }
+
+  .login-art ul {
+    display: none;
+  }
+}
