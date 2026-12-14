@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { Fragment, useEffect, useRef } from 'react';
 import { Button } from '../../shared/components/Button';
-import { formatDateTime } from '../../shared/format';
+import { formatClock, formatDayLabel, isSameDay } from '../../shared/format';
 import type { ChatMessage } from '../../shared/types';
 
 interface MessageListProps {
@@ -29,25 +29,43 @@ export function MessageList({ messages, myId, hasOlder, loadingOlder, onLoadOlde
           {loadingOlder ? 'Loading…' : 'Load older messages'}
         </Button>
       )}
-      {messages.length === 0 && <p className="muted">No messages yet. Say hello!</p>}
+      {messages.length === 0 && (
+        <p className="muted" style={{ textAlign: 'center', margin: 'auto' }}>
+          No messages yet. Say hello!
+        </p>
+      )}
       <ol aria-live="polite">
-        {messages.map((message) => (
-          <li key={message.id} className={`message ${message.senderId === myId ? 'mine' : 'theirs'} ${message.state}`}>
-            <p>{message.text}</p>
-            <span className="muted small">
-              {message.state === 'sending' && 'Sending…'}
-              {message.state === 'sent' && formatDateTime(message.createdAt)}
-              {message.state === 'failed' && (
-                <>
-                  Not sent.{' '}
-                  <Button variant="link" onClick={() => onRetry(message)}>
-                    Try again
-                  </Button>
-                </>
+        {messages.map((message, index) => {
+          const before = messages[index - 1];
+          const newDay = !before || !isSameDay(before.createdAt, message.createdAt);
+          const grouped = !newDay && before?.senderId === message.senderId;
+          return (
+            <Fragment key={message.id}>
+              {newDay && (
+                <li role="separator" className="day-divider">
+                  {formatDayLabel(message.createdAt)}
+                </li>
               )}
-            </span>
-          </li>
-        ))}
+              <li
+                className={`message ${message.senderId === myId ? 'mine' : 'theirs'} ${message.state} ${grouped ? 'grouped' : ''}`.trim()}
+              >
+                <p>{message.text}</p>
+                <span className="message-meta">
+                  {message.state === 'sending' && 'Sending…'}
+                  {message.state === 'sent' && formatClock(message.createdAt)}
+                  {message.state === 'failed' && (
+                    <>
+                      Not sent.{' '}
+                      <Button variant="link" onClick={() => onRetry(message)}>
+                        Try again
+                      </Button>
+                    </>
+                  )}
+                </span>
+              </li>
+            </Fragment>
+          );
+        })}
       </ol>
       <div ref={end} />
     </div>

@@ -1,50 +1,66 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, NavLink, Outlet, useMatch } from 'react-router-dom';
+import { Avatar } from '../../shared/components/Avatar';
 import { EmptyState } from '../../shared/components/EmptyState';
 import { ErrorMessage } from '../../shared/components/ErrorMessage';
 import { Pagination } from '../../shared/components/Pagination';
 import { Spinner } from '../../shared/components/Spinner';
-import { formatDateTime } from '../../shared/format';
+import { formatChatTime } from '../../shared/format';
 import { useMyChats } from './hooks';
 
-/** Every conversation the user is in, as buyer or seller, most recent first. */
+/** Every conversation the user is in, as buyer or seller, most recent first. The open one sits beside the list. */
 export function MyChatsPage() {
   const [page, setPage] = useState(0);
   const chats = useMyChats(page);
-
-  if (chats.isPending) return <Spinner />;
-  if (chats.isError) return <ErrorMessage error={chats.error} onRetry={() => void chats.refetch()} />;
+  const open = useMatch('/chats/:chatId') !== null;
 
   return (
-    <div>
-      <h1>My chats</h1>
-      {chats.data.items.length === 0 ? (
-        <EmptyState title="No chats yet">
-          Open a listing and choose "Chat with seller" to start one. <Link to="/">Browse listings</Link>
-        </EmptyState>
-      ) : (
-        <ul className="chat-list">
-          {chats.data.items.map((chat) => (
-            <li key={chat.id}>
-              <Link to={`/chats/${chat.id}`}>
-                <div className="chat-list-photo">
-                  {chat.listing.thumbnailUrl && <img src={chat.listing.thumbnailUrl} alt="" loading="lazy" />}
-                </div>
-                <div className="chat-list-body">
-                  <strong>{chat.listing.title}</strong>
-                  <span className="muted small">{chat.otherUser.name}</span>
-                  <span className="chat-preview">{chat.lastMessagePreview ?? 'No messages yet'}</span>
-                </div>
-                <div className="chat-list-meta muted small">
-                  {chat.lastMessageAt && <span>{formatDateTime(chat.lastMessageAt)}</span>}
-                  {!chat.canSend && <span className="badge badge-sold">Closed</span>}
-                </div>
-              </Link>
-            </li>
+    <div className={`chats ${open ? 'thread-open' : ''}`.trim()}>
+      <section className="chats-side" aria-label="Conversations">
+        <div className="chats-side-head">
+          <h1>My chats</h1>
+        </div>
+
+        {chats.isPending && <Spinner />}
+        {chats.isError && <ErrorMessage error={chats.error} onRetry={() => void chats.refetch()} />}
+        {chats.data &&
+          (chats.data.items.length === 0 ? (
+            <EmptyState title="No chats yet">
+              Open a listing and choose "Chat with seller" to start one. <Link to="/">Browse listings</Link>
+            </EmptyState>
+          ) : (
+            <>
+              <ul className="chat-list">
+                {chats.data.items.map((chat) => (
+                  <li key={chat.id}>
+                    <NavLink to={`/chats/${chat.id}`}>
+                      <span className="chat-list-thumb">
+                        <Avatar name={chat.otherUser.name} />
+                        {chat.listing.thumbnailUrl && <img src={chat.listing.thumbnailUrl} alt="" loading="lazy" />}
+                      </span>
+                      <span className="chat-list-body">
+                        <span className="chat-list-top">
+                          <strong>{chat.otherUser.name}</strong>
+                          {chat.lastMessageAt && <time dateTime={chat.lastMessageAt}>{formatChatTime(chat.lastMessageAt)}</time>}
+                        </span>
+                        <span className="chat-list-item">
+                          {chat.listing.title}
+                          {!chat.canSend && <span className="badge badge-sold">Closed</span>}
+                        </span>
+                        <span className="chat-preview">{chat.lastMessagePreview ?? 'No messages yet'}</span>
+                      </span>
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
+              <Pagination page={chats.data.page} totalPages={chats.data.totalPages} onChange={setPage} />
+            </>
           ))}
-        </ul>
-      )}
-      <Pagination page={chats.data.page} totalPages={chats.data.totalPages} onChange={setPage} />
+      </section>
+
+      <main className="chats-main">
+        <Outlet />
+      </main>
     </div>
   );
 }

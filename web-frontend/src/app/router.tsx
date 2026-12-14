@@ -4,6 +4,7 @@ import { ProtectedRoute } from '../features/auth/ProtectedRoute';
 import { BrowsePage } from '../features/browse/BrowsePage';
 import { ListingDetailsPage } from '../features/browse/ListingDetailsPage';
 import { ChatPage } from '../features/chat/ChatPage';
+import { ChatPlaceholder } from '../features/chat/ChatPlaceholder';
 import { MyChatsPage } from '../features/chat/MyChatsPage';
 import { CreateListingPage } from '../features/listings/CreateListingPage';
 import { EditListingPage } from '../features/listings/EditListingPage';
@@ -23,8 +24,10 @@ export function AppRoutes() {
           <Route path="/sell" element={<CreateListingPage />} />
           <Route path="/listings/:id/edit" element={<EditListingPage />} />
           <Route path="/my-listings" element={<MyListingsPage />} />
-          <Route path="/chats" element={<MyChatsPage />} />
-          <Route path="/chats/:chatId" element={<ChatPage />} />
+          <Route path="/chats" element={<MyChatsPage />}>
+            <Route index element={<ChatPlaceholder />} />
+            <Route path=":chatId" element={<ChatPage />} />
+          </Route>
           <Route
             path="*"
             element={
