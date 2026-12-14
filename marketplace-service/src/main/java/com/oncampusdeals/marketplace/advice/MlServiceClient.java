@@ -3,8 +3,13 @@ package com.oncampusdeals.marketplace.advice;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,6 +26,7 @@ import com.oncampusdeals.marketplace.common.RequestIdFilter;
 import com.oncampusdeals.marketplace.common.ServiceProperties;
 import com.oncampusdeals.marketplace.listing.Category;
 import com.oncampusdeals.marketplace.listing.Condition;
+import com.oncampusdeals.marketplace.listing.Listing;
 
 /** Asks the ML service. Short timeouts and a circuit breaker: a slow or dead ML service never holds up a listing. */
 @Component
@@ -63,6 +69,55 @@ public class MlServiceClient implements ListingAdvisor {
                 .map(a -> new ModerationVerdict(a.flagged(), a.score(), a.modelVersion()));
     }
 
+    @Override
+    public Optional<CategoryGuess> guessCategory(String title, String description) {
+        return call("/predict/category", Map.of("title", title, "description", description), CategoryAnswer.class)
+                .map(a -> new CategoryGuess(a.category(), a.confidence(), a.modelVersion()));
+    }
+
+    @Override
+    public Map<UUID, Deal> rateDeals(Collection<Listing> listings) {
+        if (listings.isEmpty()) {
+            return Map.of();
+        }
+        List<Map<String, Object>> items = listings.stream()
+                .map(l -> Map.<String, Object>of("id", l.getId().toString(), "title", l.getTitle(),
+                        "description", textOf(l), "category", l.getCategory().name(),
+                        "condition", l.getCondition().name(), "price", l.getPrice()))
+                .toList();
+        return call("/predict/deals", Map.of("items", items), DealsAnswer.class)
+                .map(a -> a.deals().stream().collect(
+                        Collectors.toMap(d -> UUID.fromString(d.id()), d -> new Deal(d.rating(), d.fairPrice()))))
+                .orElseGet(Map::of);
+    }
+
+    @Override
+    public List<UUID> similarTo(Listing target, Collection<Listing> candidates, int limit) {
+        if (candidates.isEmpty()) {
+            return List.of();
+        }
+        Map<String, Object> body = Map.of("target", forSimilarity(target, false),
+                "candidates", candidates.stream().map(l -> forSimilarity(l, true)).toList(), "limit", limit);
+        return call("/similar", body, SimilarAnswer.class)
+                .map(a -> a.matches().stream().map(m -> UUID.fromString(m.id())).toList())
+                .orElseGet(List::of);
+    }
+
+    private static Map<String, Object> forSimilarity(Listing listing, boolean withId) {
+        Map<String, Object> fields = new HashMap<>();
+        fields.put("title", listing.getTitle());
+        fields.put("description", textOf(listing));
+        fields.put("category", listing.getCategory().name());
+        if (withId) {
+            fields.put("id", listing.getId().toString());
+        }
+        return fields;
+    }
+
+    private static String textOf(Listing listing) {
+        return listing.getDescription() == null ? "" : listing.getDescription();
+    }
+
     private <T> Optional<T> call(String path, Object body, Class<T> answer) {
         if (http == null || !breaker.allowsCalls()) {
             return Optional.empty();
@@ -93,5 +148,25 @@ public class MlServiceClient implements ListingAdvisor {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record ModerationAnswer(boolean flagged, double score, @JsonProperty("model_version") String modelVersion) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record CategoryAnswer(Category category, double confidence, @JsonProperty("model_version") String modelVersion) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record DealsAnswer(List<DealAnswer> deals) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record DealAnswer(String id, DealRating rating, @JsonProperty("fair_price") BigDecimal fairPrice) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record SimilarAnswer(List<SimilarMatch> matches) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record SimilarMatch(String id) {
     }
 }
