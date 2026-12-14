@@ -2,12 +2,12 @@
 
     python scripts/seed/fetch_images.py
 
-Photos come from Wikimedia Commons (openly licensed, no account needed). For better, more product-like
+Photos come from the matching category on Wikimedia Commons (openly licensed, no account needed). For better, more product-like
 photos get a free key at https://www.pexels.com/api/ and run with PEXELS_API_KEY set: Pexels is used instead.
 
 Photos go to scripts/seed/images/<slug>-1.jpg and -2.jpg, and who made each one is written to
 images/CREDITS.md. Items that already have their photos are skipped, so it can be re-run.
-Only photos whose title names the item are kept, because a plain search returns a lot of unrelated pictures.
+Photos of people, maps and the like are skipped by their title.
 Only needs Python, no packages.
 """
 import json
@@ -76,20 +76,40 @@ def names_the_item(title: str, query: str) -> bool:
 
 # ---- sources: each returns [(thumbnail url, title, creator, license, page)] ----
 
+def plural(word: str) -> str:
+    if word.endswith("s"):
+        return word
+    if word.endswith("y") and word[-2] not in "aeiou":
+        return word[:-1] + "ies"
+    return word + ("es" if word.endswith(("ch", "sh", "x")) else "s")
+
+
+def commons_files(params: dict) -> list[dict]:
+    answer = json.loads(get(f"{COMMONS}?{urllib.parse.urlencode(params)}"))
+    return list((answer.get("query", {}).get("pages", {}) or {}).values())
+
+
 def from_commons(query: str) -> list[tuple]:
-    params = urllib.parse.urlencode({
-        "action": "query", "format": "json", "generator": "search", "gsrnamespace": 6, "gsrlimit": 30,
-        "gsrsearch": f"intitle:{query.split()[-1]} {query} filetype:bitmap", "prop": "imageinfo",
-        "iiprop": "url|size|mime|extmetadata", "iiurlwidth": 640})
-    answer = json.loads(get(f"{COMMONS}?{params}"))
+    """Files of the Commons category named after the item (people sort these by hand, so they are on topic)."""
+    words = query.split()
+    categories = [" ".join(words[:-1] + [plural(words[-1])]).capitalize(), query.capitalize()]
+    pages = []
+    for name in dict.fromkeys(categories):
+        pages = commons_files({
+            "action": "query", "format": "json", "generator": "categorymembers", "gcmtitle": f"Category:{name}",
+            "gcmtype": "file", "gcmlimit": 40, "prop": "imageinfo", "iiprop": "url|size|mime|extmetadata",
+            "iiurlwidth": 640})
+        if pages:
+            break
+        time.sleep(0.5)
     found = []
-    for page in (answer.get("query", {}).get("pages", {}) or {}).values():
+    for page in sorted(pages, key=lambda p: p["title"]):
         info = page["imageinfo"][0]
         title = page["title"].removeprefix("File:").rsplit(".", 1)[0]
         ratio = info["width"] / info["height"]
         if info["mime"] != "image/jpeg" or info["width"] < 700 or not 0.75 <= ratio <= 1.7:
             continue
-        if not names_the_item(title, query):
+        if words_of(title) & SKIP_WORDS:
             continue
         meta = info["extmetadata"]
         creator = re.sub(r"<[^>]+>", "", meta.get("Artist", {}).get("value", "unknown"))
@@ -121,7 +141,7 @@ def main() -> int:
             continue
         saved = 0
         # The item's own search words first, then its title as a second try.
-        for attempt in dict.fromkeys([query, title.lower()]):
+        for attempt in [query]:
             if saved == PER_ITEM:
                 break
             try:
