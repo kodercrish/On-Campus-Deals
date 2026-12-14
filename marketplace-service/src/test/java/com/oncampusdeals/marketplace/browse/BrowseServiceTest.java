@@ -3,6 +3,8 @@ package com.oncampusdeals.marketplace.browse;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -18,9 +20,13 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 
+import com.oncampusdeals.marketplace.advice.Deal;
+import com.oncampusdeals.marketplace.advice.DealRating;
+import com.oncampusdeals.marketplace.advice.ListingAdvisor;
 import com.oncampusdeals.marketplace.common.ApiException;
 import com.oncampusdeals.marketplace.integration.UserDirectory;
 import com.oncampusdeals.marketplace.listing.Category;
@@ -38,7 +44,8 @@ class BrowseServiceTest {
     private final ListingRepository listings = mock(ListingRepository.class);
     private final MediaService media = mock(MediaService.class);
     private final UserDirectory users = mock(UserDirectory.class);
-    private final BrowseService service = new BrowseService(search, listings, media, users);
+    private final ListingAdvisor advisor = mock(ListingAdvisor.class);
+    private final BrowseService service = new BrowseService(search, listings, media, users, advisor);
 
     private final UUID viewer = UUID.randomUUID();
     private final UUID asha = UUID.randomUUID();
@@ -176,5 +183,85 @@ class BrowseServiceTest {
 
         assertThat(summaries).containsExactly(
                 new ListingSummary(gone.getId(), asha, "Old", ListingStatus.REMOVED, "https://img/old"));
+    }
+
+    @Test
+    void searchResultsCarryTheDealRatingWhenTheModelHasOne() {
+        Listing book = listing(asha, "Physics book");
+        Listing lamp = listing(ben, "Desk lamp");
+        SearchCriteria criteria = criteria(null, null);
+        when(search.search(criteria, viewer)).thenReturn(new PageImpl<>(List.of(book, lamp), PageRequest.of(0, 20), 2));
+        when(media.thumbnailUrls(any())).thenReturn(Map.of());
+        when(users.namesOf(any())).thenReturn(Map.of());
+        Deal great = new Deal(DealRating.GREAT, new BigDecimal("300"));
+        when(advisor.rateDeals(List.of(book, lamp))).thenReturn(Map.of(book.getId(), great));
+
+        PageResponse<ListingCard> page = service.search(criteria, viewer);
+
+        assertThat(page.items().get(0).deal()).isEqualTo(great);
+        assertThat(page.items().get(1).deal()).isNull();
+    }
+
+    @Test
+    void topDealsAreTheGreatOnesOfOtherStudentsBestFirst() {
+        Listing mine = listing(viewer, "My own bargain");
+        Listing cheap = Listing.create(asha, "Cheap", "d", new BigDecimal("100"), Category.BOOKS, Condition.USED, now);
+        Listing cheaper = Listing.create(ben, "Cheaper", "d", new BigDecimal("50"), Category.BOOKS, Condition.USED, now);
+        Listing fair = listing(ben, "Fair");
+        when(listings.findByStatus(any(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(mine, cheap, cheaper, fair)));
+        when(media.thumbnailUrls(any())).thenReturn(Map.of());
+        when(users.namesOf(any())).thenReturn(Map.of());
+        BigDecimal fairPrice = new BigDecimal("200");
+        when(advisor.rateDeals(List.of(cheap, cheaper, fair))).thenReturn(Map.of(
+                cheap.getId(), new Deal(DealRating.GREAT, fairPrice), cheaper.getId(), new Deal(DealRating.GREAT, fairPrice),
+                fair.getId(), new Deal(DealRating.FAIR, fairPrice)));
+
+        List<ListingCard> deals = service.topDeals(viewer, 8);
+
+        assertThat(deals).extracting(ListingCard::title).containsExactly("Cheaper", "Cheap");
+    }
+
+    @Test
+    void insightsGiveTheDealAndTheSimilarListingsInTheOrderOfTheModel() {
+        Listing target = listing(asha, "Hero cycle");
+        Listing near = listing(ben, "Ladies cycle");
+        Listing far = listing(ben, "Mountain bike");
+        Listing other = listing(ben, "Lamp");
+        when(listings.findById(target.getId())).thenReturn(Optional.of(target));
+        when(listings.findByStatus(any(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(target, far, near, other)));
+        Deal deal = new Deal(DealRating.FAIR, new BigDecimal("100"));
+        when(advisor.rateDeals(List.of(target))).thenReturn(Map.of(target.getId(), deal));
+        when(advisor.similarTo(any(), any(), eq(6))).thenReturn(List.of(near.getId(), far.getId()));
+        when(media.thumbnailUrls(any())).thenReturn(Map.of());
+        when(users.namesOf(any())).thenReturn(Map.of());
+
+        ListingInsights insights = service.insights(target.getId());
+
+        assertThat(insights.deal()).isEqualTo(deal);
+        assertThat(insights.similar()).extracting(ListingCard::title).containsExactly("Ladies cycle", "Mountain bike");
+    }
+
+    @Test
+    void insightsAreEmptyWhenThereIsNoAdviceButTheListingStillOpens() {
+        Listing target = listing(asha, "Hero cycle");
+        when(listings.findById(target.getId())).thenReturn(Optional.of(target));
+        when(listings.findByStatus(any(), any(Pageable.class))).thenReturn(new PageImpl<>(List.of(target)));
+        when(advisor.rateDeals(any())).thenReturn(Map.of());
+        when(advisor.similarTo(any(), any(), anyInt())).thenReturn(List.of());
+
+        ListingInsights insights = service.insights(target.getId());
+
+        assertThat(insights.deal()).isNull();
+        assertThat(insights.similar()).isEmpty();
+    }
+
+    @Test
+    void insightsOfAMissingListingAreNotFound() {
+        when(listings.findById(any())).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.insights(UUID.randomUUID()))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getStatus()).isEqualTo(HttpStatus.NOT_FOUND));
     }
 }

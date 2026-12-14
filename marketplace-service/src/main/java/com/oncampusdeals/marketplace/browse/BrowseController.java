@@ -51,6 +51,17 @@ public class BrowseController {
         return service.mine(userId);
     }
 
+    /** Great deals right now: listings priced well below what the model thinks they are worth. */
+    @GetMapping("/deals")
+    public List<ListingCard> deals(@CurrentUser UUID userId, @RequestParam(defaultValue = "8") int limit) {
+        return service.topDeals(userId, Math.min(Math.max(limit, 1), 24));
+    }
+
+    @GetMapping("/{id}/insights")
+    public ListingInsights insights(@PathVariable UUID id) {
+        return service.insights(id);
+    }
+
     @GetMapping("/{id}")
     public ListingDetails details(@PathVariable UUID id) {
         return service.details(id);

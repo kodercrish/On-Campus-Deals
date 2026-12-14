@@ -40,7 +40,7 @@ class BrowseControllerTest {
 
     private ListingCard card(String title) {
         return new ListingCard(UUID.randomUUID(), title, new BigDecimal("99.50"), Category.BOOKS, Condition.USED,
-                ListingStatus.ACTIVE, "https://img/1", UUID.randomUUID(), "Asha", now);
+                ListingStatus.ACTIVE, "https://img/1", UUID.randomUUID(), "Asha", now, null);
     }
 
     @Test

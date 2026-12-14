@@ -13,6 +13,10 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,6 +30,7 @@ import org.springframework.web.client.RestClient;
 import com.oncampusdeals.marketplace.common.RequestIdFilter;
 import com.oncampusdeals.marketplace.listing.Category;
 import com.oncampusdeals.marketplace.listing.Condition;
+import com.oncampusdeals.marketplace.listing.Listing;
 
 class MlServiceClientTest {
 
@@ -81,6 +86,64 @@ class MlServiceClientTest {
 
         assertThat(client.moderate("Desk lamp", "")).isPresent();
         server.verify();
+    }
+
+    private Listing listing(String title, Category category) {
+        return Listing.create(UUID.randomUUID(), title, "Used a year", new BigDecimal("2500"), category, Condition.USED,
+                Instant.parse("2026-01-01T10:00:00Z"));
+    }
+
+    @Test
+    void aCategoryGuessIsRead() {
+        server.expect(requestTo(BASE + "/predict/category"))
+                .andRespond(withSuccess("""
+                        {"category":"CYCLES","confidence":0.93,"alternatives":[],"model_version":"c1"}""",
+                        MediaType.APPLICATION_JSON));
+
+        assertThat(client.guessCategory("Hero cycle", "")).contains(new CategoryGuess(Category.CYCLES, 0.93, "c1"));
+    }
+
+    @Test
+    void dealsAreSentInOneCallAndReadBackById() {
+        Listing cycle = listing("Hero cycle", Category.CYCLES);
+        Listing lamp = listing("Desk lamp", Category.ELECTRONICS);
+        server.expect(requestTo(BASE + "/predict/deals"))
+                .andExpect(content().string(containsString("\"price\":2500")))
+                .andExpect(content().string(containsString(cycle.getId().toString())))
+                .andRespond(withSuccess("""
+                        {"deals":[{"id":"%s","rating":"GREAT","fair_price":4000.0,"ratio":0.62},
+                                  {"id":"%s","rating":"HIGH","fair_price":900.0,"ratio":2.7}],"model_version":"p1"}"""
+                        .formatted(cycle.getId(), lamp.getId()), MediaType.APPLICATION_JSON));
+
+        Map<UUID, Deal> deals = client.rateDeals(List.of(cycle, lamp));
+
+        assertThat(deals.get(cycle.getId())).isEqualTo(new Deal(DealRating.GREAT, new BigDecimal("4000.0")));
+        assertThat(deals.get(lamp.getId()).rating()).isEqualTo(DealRating.HIGH);
+        assertThat(client.rateDeals(List.of())).isEmpty();      // nothing to rate: no call at all
+    }
+
+    @Test
+    void similarListingsComeBackInTheOrderTheModelGaveThem() {
+        Listing target = listing("Hero cycle", Category.CYCLES);
+        Listing first = listing("Mountain bike", Category.CYCLES);
+        Listing second = listing("Ladies cycle", Category.CYCLES);
+        server.expect(requestTo(BASE + "/similar"))
+                .andExpect(content().string(containsString("\"limit\":6")))
+                .andRespond(withSuccess("""
+                        {"matches":[{"id":"%s","score":0.7},{"id":"%s","score":0.4}]}"""
+                        .formatted(second.getId(), first.getId()), MediaType.APPLICATION_JSON));
+
+        assertThat(client.similarTo(target, List.of(first, second), 6)).containsExactly(second.getId(), first.getId());
+    }
+
+    @Test
+    void whenTheMlServiceFailsDealsAndSimilarAreEmpty() {
+        Listing cycle = listing("Hero cycle", Category.CYCLES);
+        server.expect(requestTo(BASE + "/predict/deals")).andRespond(withServerError());
+        server.expect(requestTo(BASE + "/similar")).andRespond(withServerError());
+
+        assertThat(client.rateDeals(List.of(cycle))).isEmpty();
+        assertThat(client.similarTo(cycle, List.of(listing("Bike", Category.CYCLES)), 6)).isEmpty();
     }
 
     @Test

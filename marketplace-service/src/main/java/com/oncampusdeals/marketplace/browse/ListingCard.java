@@ -4,11 +4,12 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
+import com.oncampusdeals.marketplace.advice.Deal;
 import com.oncampusdeals.marketplace.listing.Category;
 import com.oncampusdeals.marketplace.listing.Condition;
 import com.oncampusdeals.marketplace.listing.ListingStatus;
 
-/** A listing as a card in a list: browse results and "My listings". */
+/** A listing as a card in a list: browse results and "My listings". The deal is null when the model has no opinion. */
 public record ListingCard(
         UUID id,
         String title,
@@ -19,5 +20,6 @@ public record ListingCard(
         String thumbnailUrl,
         UUID ownerId,
         String ownerName,
-        Instant createdAt) {
+        Instant createdAt,
+        Deal deal) {
 }
