@@ -17,7 +17,7 @@ Microservices behind a single API Gateway. The browser only talks to the gateway
 | A05 | Chat Service | `chat-service/` | Java 21, Spring Boot, WebSocket | `chat_db` (PostgreSQL), Redis | 8083 |
 | A06 | ML Service | `ml-service/` | Python, FastAPI, scikit-learn, MLflow | model files | 8090 |
 
-The ML service gives a price suggestion and listing moderation. It is optional: with it off, the price hint is hidden and nothing is moderated automatically (see `ml-service/README.md`; the models train on synthetic data).
+The ML service does five jobs: it suggests a price and a category while someone sells, refuses listings that look like scams, rates every asking price against what the item is worth (the "Great deal" badges, the deals row and the price meter), and finds similar listings ("You might also like"). It is optional: with it off, those parts are simply hidden and nothing is moderated automatically (see `ml-service/README.md`; the models train on synthetic data).
 
 ## Run it locally
 
@@ -57,9 +57,9 @@ You need Docker Desktop, JDK 21 or newer, Node 22, and Python 3.12 or newer.
        npm install
        npm run dev
 
-5. Open **http://localhost:8080** (the gateway, not 5173). On the login page the dev login lets you type any email to sign in as that user. Use two browser profiles to chat between two users.
+5. Open **http://localhost:8080** (the gateway, not 5173). On the login page the dev login lets you type any email to sign in as that user. Use two browser profiles (or an incognito window) to chat between two users. The page follows your system light or dark setting.
 
-6. **Sample data** (optional, with everything running): `bash scripts/seed.sh` creates three users with listings and a chat.
+6. **Sample data** (optional, with everything running): `python scripts/seed/seed.py` creates 14 students, about 150 listings with photos (some already sold) and about 30 chats. Sign in as `asha@campus.dev`, `ben@campus.dev` or `carol@campus.dev` to find chats waiting. Run it again with `--reset` to start over. The photos are in `scripts/seed/images` (credits in `CREDITS.md`); `python scripts/seed/fetch_images.py` downloads them again, or better ones if `PEXELS_API_KEY` is set.
 
 ## Tests
 
@@ -83,7 +83,7 @@ chat-service/         A05
 ml-service/           A06
 web-frontend/         A01
 infrastructure/       local database setup (Kubernetes config comes with the pipeline)
-scripts/              seed data
+scripts/              sample data and photos (seed/)
 docs/                 architecture and software design
 ```
 
