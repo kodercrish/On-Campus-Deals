@@ -3,89 +3,90 @@
  * stylesheets and the components only use these variables. To restyle the app, change this file.
  * (A test fails if a colour is written anywhere else.)
  *
- * "Evergreen": the same logic as a big online shop's palette, in other colours.
- *  - a very dark frame (header, category bar) that the products stand out against;
- *  - one bright colour (fresh lime) for everything you act on: search, the main button, the logo;
- *  - a second, warm colour (coral) for the second action;
- *  - cool links, a light neutral page, white cards, and red kept only for deals.
+ * "Saffron Poster": the colours of an old railway poster or matchbox label.
+ *  - a deep indigo frame (header, category bar) that the products stand out against;
+ *  - one bright colour (saffron) for everything you act on: search, the main button, the logo;
+ *  - a second, louder colour (vermilion) for the second action;
+ *  - cobalt links, a cream "paper" page, warm white cards, and red kept for deals.
+ * Every text colour on its background reaches a contrast of at least 4.5:1.
  */
 :root {
   /* ---- page and text ---- */
-  --color-page: #edf1ee;
-  --color-surface: #ffffff;
-  --color-surface-muted: #f5f8f6;
-  --color-text: #0f1a17;
-  --color-text-soft: #2f3b37;
-  --color-text-muted: #56635e;
-  --color-border: #d2dbd6;
-  --color-border-strong: #86928c;
-  --color-link: #0b6b86;
-  --color-link-hover: #c2410c;
-  --color-focus: #5e9c12;
-  --color-overlay: rgb(12 36 32 / 55%);
+  --color-page: #f4ecda;
+  --color-surface: #fffcf4;
+  --color-surface-muted: #faf3e3;
+  --color-text: #1d1b2b;
+  --color-text-soft: #3a3650;
+  --color-text-muted: #5e5870;
+  --color-border: #e2d6bc;
+  --color-border-strong: #9c8f74;
+  --color-link: #1f4fb0;
+  --color-link-hover: #c2321f;
+  --color-focus: #1f4fb0;
+  --color-overlay: rgb(20 22 48 / 55%);
 
   /* ---- header ---- */
-  --color-header: #0c2420;
-  --color-header-2: #163a33;            /* the category bar under the header */
-  --color-header-3: #1f4a42;            /* "Back to top" above the footer */
+  --color-header: #14204a;
+  --color-header-2: #1e2d63;            /* the category bar under the header */
+  --color-header-3: #2a3b78;            /* "Back to top" above the footer */
   --color-header-text: #ffffff;
-  --color-header-text-muted: #b9cbc4;
+  --color-header-text-muted: #c9cfe6;
   --color-header-hover: #ffffff;        /* outline around a header item on hover */
-  --color-search-button: #b9e769;
-  --color-search-button-hover: #a5d84f;
-  --color-search-select: #e3ebe7;
-  --color-logo-accent: #b9e769;
-  --color-logo-ink: #0c2420;            /* the hole and cap cut out of the logo's tag */
-  --color-hero-top: #163a33;
-  --color-hero-bottom: #2a5a50;
+  --color-search-button: #f4a300;
+  --color-search-button-hover: #e39400;
+  --color-search-select: #ece6d6;
+  --color-logo-accent: #f4a300;
+  --color-logo-ink: #14204a;            /* the hole and cap cut out of the logo's tag */
+  --color-hero-top: #1e2d63;
+  --color-hero-bottom: #b0361f;
   --color-hero-text: #ffffff;
 
   /* ---- buttons ---- */
-  --color-button-primary: #c4ec7d;
-  --color-button-primary-hover: #b2e060;
-  --color-button-primary-border: #a6d64f;
-  --color-button-secondary: #ff8a5c;
-  --color-button-secondary-hover: #f97a48;
-  --color-button-secondary-border: #f57340;
-  --color-button-text: #0f1a17;
-  --color-button-plain: #ffffff;
-  --color-button-plain-hover: #f5f8f6;
+  --color-button-primary: #f7b32b;
+  --color-button-primary-hover: #efa514;
+  --color-button-primary-border: #dc9a10;
+  --color-button-secondary: #f26b4f;
+  --color-button-secondary-hover: #ec5d40;
+  --color-button-secondary-border: #d94f33;
+  --color-button-text: #1d1b2b;
+  --color-button-plain: #fffcf4;
+  --color-button-plain-hover: #faf3e3;
 
   /* ---- states ---- */
-  --color-price: #0f1a17;
-  --color-deal: #c81e4a;                /* "-27%" and the deal badge */
+  --color-price: #1d1b2b;
+  --color-deal: #c8281e;                /* "-27%" and the deal badge */
   --color-deal-text: #ffffff;
-  --color-success: #0a7d4f;
-  --color-success-bg: #e6f4ec;
+  --color-success: #1f5fae;
+  --color-success-bg: #e5edfa;
   --color-warning: #8a5a00;
-  --color-warning-bg: #fff6e0;
+  --color-warning-bg: #fff3d6;
   --color-danger: #b42318;
-  --color-danger-bg: #fdeeec;
-  --color-info-bg: #eef7f9;
-  --color-selected: #f3fae6;            /* the open chat in the list */
-  --color-unread: #e8590c;              /* unread counts and the new-message pop-up */
+  --color-danger-bg: #fdece8;
+  --color-info-bg: #e9eef9;
+  --color-selected: #fff1d0;            /* the open chat in the list */
+  --color-unread: #c9401c;              /* unread counts and the new-message pop-up */
   --color-unread-text: #ffffff;
 
   /* ---- chat ---- */
-  --color-bubble-mine: #163a33;
+  --color-bubble-mine: #1e2d63;
   --color-bubble-mine-text: #ffffff;
-  --color-bubble-mine-meta: #b9cbc4;
-  --color-bubble-theirs: #ffffff;
+  --color-bubble-mine-meta: #c9cfe6;
+  --color-bubble-theirs: #fffcf4;
 
   /* ---- price meter, from a bargain to too dear ---- */
-  --color-meter-low: #0a7d4f;
-  --color-meter-mid: #c4ec7d;
-  --color-meter-high: #c81e4a;
+  --color-meter-low: #1f5fae;
+  --color-meter-mid: #f7b32b;
+  --color-meter-high: #c8281e;
 
   /* ---- avatars: one is picked per name ---- */
-  --avatar-1: #3b6fd8;
-  --avatar-2: #d1603d;
-  --avatar-3: #2a9d8f;
-  --avatar-4: #8d5fd3;
-  --avatar-5: #c2437a;
-  --avatar-6: #4f8a3c;
-  --avatar-7: #b8791a;
-  --avatar-8: #2f7fa8;
+  --avatar-1: #2b4c9b;
+  --avatar-2: #c8361f;
+  --avatar-3: #a8680a;
+  --avatar-4: #1f6f8b;
+  --avatar-5: #6a3d9a;
+  --avatar-6: #8c2f39;
+  --avatar-7: #a3561e;
+  --avatar-8: #3d5a80;
   --avatar-text: #ffffff;
 
   /* ---- type ---- */
@@ -97,10 +98,10 @@
   --radius: 8px;
   --radius-l: 12px;
   --radius-pill: 100px;
-  --shadow-s: 0 1px 2px rgb(15 17 17 / 15%);
-  --shadow: 0 2px 5px rgb(15 17 17 / 15%);
-  --shadow-l: 0 6px 20px rgb(15 17 17 / 20%);
-  --shadow-focus: 0 0 0 3px rgb(200 240 255 / 90%), 0 0 0 1px var(--color-link);
+  --shadow-s: 0 1px 2px rgb(29 27 43 / 15%);
+  --shadow: 0 2px 5px rgb(29 27 43 / 15%);
+  --shadow-l: 0 6px 20px rgb(29 27 43 / 20%);
+  --shadow-focus: 0 0 0 3px rgb(247 179 43 / 70%), 0 0 0 1px var(--color-link);
 
   /* ---- sizes ---- */
   --header-h: 60px;
