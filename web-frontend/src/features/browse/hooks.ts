@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { Category, SearchCriteria } from '../../shared/types';
-import { fetchCategoryPreview, fetchDeals, fetchInsights, fetchListing, fetchMyListings, searchListings } from './browseApi';
+import { fetchCategoryPreview, fetchDeals, fetchRelated, fetchInsights, fetchListing, fetchMyListings, searchListings } from './browseApi';
 
 /** The listings for a search. The previous page stays on screen while the next one loads. */
 export function useListingSearch(criteria: SearchCriteria) {
@@ -22,6 +22,17 @@ export function useMyListings() {
 /** Price rating and similar listings. Nice to have: a failure just means nothing is shown. */
 export function useInsights(listingId: string) {
   return useQuery({ queryKey: ['insights', listingId], queryFn: () => fetchInsights(listingId), retry: false, staleTime: 60_000 });
+}
+
+/** Related to a search. Nice to have: off when there is no search, and a failure just shows nothing. */
+export function useRelated(q: string, category: Category | '') {
+  return useQuery({
+    queryKey: ['related', q, category],
+    queryFn: () => fetchRelated(q, category),
+    enabled: q.trim() !== '',
+    retry: false,
+    staleTime: 60_000,
+  });
 }
 
 export function useDeals() {

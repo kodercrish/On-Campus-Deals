@@ -37,6 +37,13 @@ export function fetchInsights(listingId: string): Promise<ListingInsights> {
   return http.get<ListingInsights>(`/api/listings/${listingId}/insights`);
 }
 
+/** For a search: listings about the same thing, even without the searched words. */
+export function fetchRelated(q: string, category: Category | ''): Promise<ListingCard[]> {
+  const params = new URLSearchParams({ q });
+  if (category) params.set('category', category);
+  return http.get<ListingCard[]>(`/api/listings/related?${params}`);
+}
+
 /** Listings priced well below what the model thinks they are worth. */
 export function fetchDeals(limit = 8): Promise<ListingCard[]> {
   return http.get<ListingCard[]>(`/api/listings/deals?limit=${limit}`);

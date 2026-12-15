@@ -10,6 +10,7 @@ import { DealsRow } from './DealsRow';
 import { FilterPanel } from './FilterPanel';
 import { HomeCards } from './HomeCards';
 import { ListingGrid } from './ListingGrid';
+import { RelatedRow } from './RelatedRow';
 import { useListingSearch } from './hooks';
 import { useSearchCriteria } from './useSearchCriteria';
 
@@ -121,6 +122,9 @@ export function BrowsePage() {
                 <ListingGrid listings={search.data.items} />
               )}
               <Pagination page={search.data.page} totalPages={search.data.totalPages} onChange={(page) => update({ page })} />
+              {criteria.q && (
+                <RelatedRow q={criteria.q} category={criteria.category} shownIds={search.data.items.map((item) => item.id)} />
+              )}
             </>
           )}
         </section>

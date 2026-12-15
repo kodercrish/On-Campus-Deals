@@ -12,6 +12,7 @@ vi.mock('./browseApi', async (importOriginal) => ({
   searchListings: vi.fn(),
   fetchDeals: vi.fn(),
   fetchCategoryPreview: vi.fn(),
+  fetchRelated: vi.fn(),
 }));
 
 /** Shows the address, so a test can see what the page put in it. */
@@ -44,6 +45,7 @@ describe('BrowsePage', () => {
     vi.mocked(browseApi.searchListings).mockResolvedValue(page());
     vi.mocked(browseApi.fetchDeals).mockResolvedValue([]);
     vi.mocked(browseApi.fetchCategoryPreview).mockResolvedValue(page([]));
+    vi.mocked(browseApi.fetchRelated).mockResolvedValue([]);
   });
 
   it('shows what other students are selling', async () => {
@@ -192,5 +194,28 @@ describe('BrowsePage', () => {
     renderBrowse('/?q=book');
 
     expect(await screen.findByText(/1-1 of 31 results for/)).toHaveTextContent('1-1 of 31 results for “book”');
+  });
+
+  it('shows related listings under a search, without repeating the results', async () => {
+    vi.mocked(browseApi.searchListings).mockResolvedValue(page([listingCard({ id: 'hero', title: 'Hero Sprint cycle' })]));
+    vi.mocked(browseApi.fetchRelated).mockResolvedValue([
+      listingCard({ id: 'hero', title: 'Hero Sprint cycle' }),
+      listingCard({ id: 'lock', title: 'Cycle lock' }),
+    ]);
+
+    renderBrowse('/?q=hero%20cycle');
+
+    const row = await screen.findByRole('region', { name: 'Related to your search' });
+    expect(browseApi.fetchRelated).toHaveBeenCalledWith('hero cycle', '');
+    expect(within(row).getByRole('link', { name: /Cycle lock/ })).toBeInTheDocument();
+    expect(within(row).queryByRole('link', { name: /Hero Sprint cycle/ })).not.toBeInTheDocument();
+  });
+
+  it('has no related row without a search', async () => {
+    renderBrowse('/?category=BOOKS');
+    await screen.findByRole('link', { name: /Physics book/ });
+
+    expect(browseApi.fetchRelated).not.toHaveBeenCalled();
+    expect(screen.queryByRole('region', { name: 'Related to your search' })).not.toBeInTheDocument();
   });
 });
