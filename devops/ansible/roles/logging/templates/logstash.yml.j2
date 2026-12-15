@@ -1,34 +1,56 @@
 # Logstash: receives from Filebeat, turns JSON log lines (like the ML service's prediction log)
 # into fields, keeps only the app's own namespace, and writes one index per day.
+{% set pipeline %}
+input {
+  beats { port => 5044 }
+}
+filter {
+  if [kubernetes][namespace] != "{{ app_namespace }}" {
+    drop { }
+  }
+  if [message] =~ /^\s*\{/ {
+    json { source => "message" target => "log" skip_on_invalid_json => true }
+  }
+  mutate {
+    add_field => {
+      "service" => "%{[kubernetes][labels][app]}"
+      "pod" => "%{[kubernetes][pod][name]}"
+    }
+  }
+  # The level of plain lines: Spring Boot ("2026-12-15T10:00:00Z  INFO ...") and uvicorn ("INFO:  ...").
+  grok {
+    match => { "message" => ["^%{TIMESTAMP_ISO8601}\s+%{LOGLEVEL:level}", "^%{LOGLEVEL:level}:"] }
+    tag_on_failure => []
+  }
+  # The gateway's access log, one line per request: method=GET path=/api/listings status=200 latencyMs=12 ...
+  if [service] == "gateway" and "requestId=" in [message] {
+    kv {
+      source => "message"
+      target => "access"
+      include_keys => ["method", "path", "status", "latencyMs", "userId"]
+    }
+    mutate {
+      convert => { "[access][status]" => "integer" "[access][latencyMs]" => "integer" }
+      copy => { "[access][path]" => "[access][route]" }
+    }
+    # /api/listings/3f2a...-... and the like count as one route
+    mutate { gsub => ["[access][route]", "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", ":id"] }
+  }
+}
+output {
+  elasticsearch {
+    hosts => ["http://elasticsearch:9200"]
+    index => "oncampus-logs-%{+YYYY.MM.dd}"
+  }
+}
+{% endset %}
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: logstash-pipeline
 data:
   logstash.conf: |
-    input {
-      beats { port => 5044 }
-    }
-    filter {
-      if [kubernetes][namespace] != "{{ app_namespace }}" {
-        drop { }
-      }
-      if [message] =~ /^\s*\{/ {
-        json { source => "message" target => "log" skip_on_invalid_json => true }
-      }
-      mutate {
-        add_field => {
-          "service" => "%{[kubernetes][labels][app]}"
-          "pod" => "%{[kubernetes][pod][name]}"
-        }
-      }
-    }
-    output {
-      elasticsearch {
-        hosts => ["http://elasticsearch:9200"]
-        index => "oncampus-logs-%{+YYYY.MM.dd}"
-      }
-    }
+    {{ pipeline | indent(4) }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -41,6 +63,8 @@ spec:
   template:
     metadata:
       labels: { app: logstash }
+      annotations:
+        checksum/pipeline: "{{ pipeline | hash('sha1') }}"   # a changed pipeline restarts Logstash
     spec:
       containers:
         - name: logstash
