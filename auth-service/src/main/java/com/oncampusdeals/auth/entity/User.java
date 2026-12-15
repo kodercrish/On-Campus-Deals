@@ -26,6 +26,10 @@ public class User {
     @Column(name = "last_login_at")
     private Instant lastLoginAt;
 
+    /** BCrypt hash; null for accounts that sign in through another provider. */
+    @Column(name = "password_hash")
+    private String passwordHash;
+
     protected User() {
         // for JPA
     }
@@ -44,6 +48,20 @@ public class User {
         this.name = name;
         this.email = email;
         this.lastLoginAt = now;
+    }
+
+    /** Sets or replaces the password (already hashed). */
+    public void setPasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
+    }
+
+    /** A sign-in with the password: only the time changes. */
+    public void recordLogin(Instant now) {
+        this.lastLoginAt = now;
+    }
+
+    public String getPasswordHash() {
+        return passwordHash;
     }
 
     public UUID getUserId() {

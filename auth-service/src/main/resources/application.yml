@@ -19,7 +19,7 @@ spring:
     locations: classpath:db/migration
 
 auth:
-  provider: ${AUTH_PROVIDER:microsoft}        # microsoft | dev (dev is for local use only)
+  provider: ${AUTH_PROVIDER:password}         # password | microsoft | dev (dev is for local use only)
   app-url: ${APP_URL:http://localhost:8080}   # where the browser lands after sign-in
   jwt:
     private-key: ${JWT_PRIVATE_KEY:}          # PKCS#8 PEM; empty = temporary key (local dev only)
@@ -29,6 +29,8 @@ auth:
     name: ${SESSION_COOKIE_NAME:session}
     secure: ${COOKIE_SECURE:true}
     state-secret: ${LOGIN_STATE_SECRET:}      # empty = random (local dev only)
+  password:
+    allowed-domains: ${AUTH_ALLOWED_EMAIL_DOMAINS:}   # e.g. iiitb.ac.in; empty = any email can register
   microsoft:
     tenant-id: ${MS_TENANT_ID:}               # the tenant GUID
     client-id: ${MS_CLIENT_ID:}

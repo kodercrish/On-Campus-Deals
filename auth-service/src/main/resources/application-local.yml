@@ -1,6 +1,6 @@
 # Local development: SPRING_PROFILES_ACTIVE=local
-# Sign in with the built-in dev provider instead of Microsoft, and allow cookies over plain http.
+# Email and password sign-in by default (AUTH_PROVIDER=dev for the type-any-email login), cookies over plain http.
 auth:
-  provider: dev
+  provider: ${AUTH_PROVIDER:password}   # dev = type any email, no password
   cookie:
     secure: false
