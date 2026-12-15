@@ -1,0 +1,10 @@
+# The whole environment, from an empty cluster: namespaces, Vault, logging (ELK) and the app.
+#   ansible-playbook site.yml -e image_tag=<tag>
+- name: Set up the OnCampus Deals environment
+  hosts: control
+  gather_facts: false
+  roles:
+    - cluster
+    - vault
+    - logging
+    - app

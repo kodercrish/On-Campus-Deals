@@ -1,0 +1,9 @@
+# What the pipeline runs on every push: make sure the secrets are in Vault, then roll out the new images.
+#   ansible-playbook deploy.yml -e image_tag=<commit>
+- name: Deploy a new version of OnCampus Deals
+  hosts: control
+  gather_facts: false
+  roles:
+    - cluster
+    - vault
+    - app

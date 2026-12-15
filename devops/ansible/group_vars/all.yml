@@ -1,0 +1,18 @@
+# Settings shared by the playbooks. Override with -e, e.g. -e image_tag=<commit>.
+app_namespace: oncampus
+vault_namespace: vault
+logging_namespace: logging
+
+release_name: oncampus-deals
+chart_path: "{{ playbook_dir }}/../helm/oncampus-deals"
+image_tag: latest
+
+# The generated passwords and keys, kept between runs so they stay the same (the database is
+# initialised with them). Vault is filled from this file on every deploy, because Vault runs in
+# dev mode (in memory) on this local cluster.
+secrets_file: "{{ lookup('env', 'HOME') }}/oncampus-secrets.yml"
+
+# The ingress, as seen from the Jenkins container (minikube's node address on the Docker network).
+ingress_address: "{{ lookup('pipe', 'kubectl get nodes -o jsonpath={.items[0].status.addresses[0].address}') }}"
+app_host: oncampus.127.0.0.1.nip.io
+kibana_host: kibana.127.0.0.1.nip.io

@@ -1,0 +1,38 @@
+# Roll out the app with Helm, then check it answers through the ingress.
+- name: The app is deployed at {{ image_tag }}
+  kubernetes.core.helm:
+    name: "{{ release_name }}"
+    chart_ref: "{{ chart_path }}"
+    release_namespace: "{{ app_namespace }}"
+    wait: true
+    wait_timeout: 10m
+    atomic: true                      # a rollout that does not become healthy is rolled back
+    values:
+      image:
+        tag: "{{ image_tag }}"
+
+- name: Smoke test - the page loads
+  ansible.builtin.uri:
+    url: "http://{{ ingress_address }}/"
+    headers: { Host: "{{ app_host }}" }
+    status_code: 200
+  register: page
+  retries: 10
+  delay: 6
+  until: page.status == 200
+
+- name: Smoke test - the API answers (auth service through the gateway)
+  ansible.builtin.uri:
+    url: "http://{{ ingress_address }}/api/auth/config"
+    headers: { Host: "{{ app_host }}" }
+    return_content: true
+  register: config
+  retries: 10
+  delay: 6
+  until: config.status == 200 and config.json.provider == 'password'
+
+- name: Smoke test - protected endpoints need a sign-in
+  ansible.builtin.uri:
+    url: "http://{{ ingress_address }}/api/listings"
+    headers: { Host: "{{ app_host }}" }
+    status_code: 401
