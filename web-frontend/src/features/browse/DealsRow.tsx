@@ -1,4 +1,4 @@
-import { Icon } from '../../shared/components/Icon';
+import { Link } from 'react-router-dom';
 import { ListingGrid } from './ListingGrid';
 import { useDeals } from './hooks';
 
@@ -8,13 +8,13 @@ export function DealsRow() {
   if (!deals.data || deals.data.length === 0) return null;
 
   return (
-    <section className="section" aria-labelledby="deals-title">
-      <div className="section-head">
-        <h2 id="deals-title">
-          <Icon name="zap" size={20} />
-          Great deals right now
-        </h2>
-        <span className="section-note">Priced well under what similar items sell for</span>
+    <section className="shelf" aria-labelledby="deals-title">
+      <div className="shelf-head">
+        <h2 id="deals-title">Great deals right now</h2>
+        <span className="muted">Priced well under what similar items sell for</span>
+        <Link to="/?sort=price_asc" className="small">
+          See all deals
+        </Link>
       </div>
       <ListingGrid listings={deals.data} className="deals-row" />
     </section>

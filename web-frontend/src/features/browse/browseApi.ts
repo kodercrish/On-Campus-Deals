@@ -1,5 +1,5 @@
 import { http } from '../../lib/httpClient';
-import type { ListingCard, ListingDetails, ListingInsights, Page, SearchCriteria } from '../../shared/types';
+import type { Category, ListingCard, ListingDetails, ListingInsights, Page, SearchCriteria } from '../../shared/types';
 
 /** The query string for a search. Empty filters are left out. */
 export function toQueryString(criteria: SearchCriteria): string {
@@ -16,6 +16,11 @@ export function toQueryString(criteria: SearchCriteria): string {
 
 export function searchListings(criteria: SearchCriteria): Promise<Page<ListingCard>> {
   return http.get<Page<ListingCard>>(`/api/listings?${toQueryString(criteria)}`);
+}
+
+/** The newest few listings of one category, for its card on the front page. */
+export function fetchCategoryPreview(category: Category): Promise<Page<ListingCard>> {
+  return http.get<Page<ListingCard>>(`/api/listings?category=${category}&size=12`);
 }
 
 export function fetchListing(listingId: string): Promise<ListingDetails> {

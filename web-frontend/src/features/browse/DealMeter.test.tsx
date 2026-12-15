@@ -14,7 +14,8 @@ describe('DealBadge', () => {
   it('shows the good news on a card', () => {
     render(<DealBadge price={3000} deal={{ rating: 'GREAT', fairPrice: 4000 }} />);
 
-    expect(screen.getByText(/Great deal · 25% below/)).toBeInTheDocument();
+    expect(screen.getByText('-25%')).toBeInTheDocument();
+    expect(screen.getByLabelText('Great deal, 25% below what similar items sell for')).toBeInTheDocument();
   });
 
   it('says nothing for a fair or high price, or when there is no rating', () => {
@@ -34,7 +35,7 @@ describe('DealMeter', () => {
     render(<DealMeter price={3000} deal={{ rating: 'GREAT', fairPrice: 4000 }} />);
 
     expect(screen.getByText('Great deal')).toBeInTheDocument();
-    expect(screen.getByText(/25% below what similar items sell for \(about ₹4,000.00\)/)).toBeInTheDocument();
+    expect(screen.getByText(/25% below what similar items sell for \(about ₹4,000\)/)).toBeInTheDocument();
   });
 
   it('calls a fair price fair', () => {
