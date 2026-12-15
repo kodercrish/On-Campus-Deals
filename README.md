@@ -21,6 +21,10 @@ The ML service does five jobs: it suggests a price and a category while someone 
 
 ## Run it locally
 
+**Quick way (Windows):** with Docker Desktop running, `scripts\start.cmd` starts everything in the background (add `-Seed` to load the sample data the first time), waits until it all answers, and tells you when to open http://localhost:8080. `scripts\stop.cmd` stops it again. Logs are in `logs/`.
+
+**By hand**, step by step:
+
 You need Docker Desktop, JDK 21 or newer, Node 22, and Python 3.12 or newer.
 
 1. **Infrastructure** (PostgreSQL with the three databases, Redis, MinIO):
