@@ -1,7 +1,7 @@
-.venv
-__pycache__
-.pytest_cache
-models
-mlflow
-mlruns
-tests
+.venv/
+__pycache__/
+.pytest_cache/
+models/
+mlflow/
+mlruns/
+*.log
