@@ -123,7 +123,7 @@ if ($Seed -and $appUp) {
 
 Write-Host ''
 Write-Host "App      $appUrl" -ForegroundColor Green
-Write-Host "Kibana   $kibanaUrl"
+Write-Host "Kibana   $kibanaUrl/app/dashboards#/view/oncampus-overview"
 Write-Host "MLflow   $mlflowUrl"
 Write-Host 'Jenkins  http://localhost:9090  (admin, password JENKINS_ADMIN_PASSWORD in .env)'
 Write-Host 'Sample accounts: scripts/seed/catalog.py. Stop everything with scripts\stop.cmd.'
