@@ -36,6 +36,7 @@ spec:
             - --artifacts-destination=/mlflow/artifacts
             - --serve-artifacts
             - --allowed-hosts=*
+            - --cors-allowed-origins=http://{{ mlflow_host }}   # the UI's own requests come from this origin
             - --workers=1                 # one process is plenty here, and it keeps memory low
           env:
             # The server's background job runner (scheduled scoring, trace archiving) is not used here,
