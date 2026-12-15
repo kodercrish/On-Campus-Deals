@@ -174,4 +174,15 @@ class MlServiceClientTest {
         assertThat(off.moderate("x", "")).isEmpty();
         assertThat(off.suggestPrice("x", "", Category.OTHER, Condition.NEW)).isEmpty();
     }
+
+    @Test
+    void aSearchIsSentAsATargetWithNoCategory() {
+        Listing lock = listing("Cycle lock", Category.CYCLES);
+        server.expect(requestTo(BASE + "/similar"))
+                .andExpect(content().string(containsString("\"target\":{\"title\":\"hero cycle\"}")))
+                .andRespond(withSuccess("""
+                        {"matches":[{"id":"%s","score":0.5}]}""".formatted(lock.getId()), MediaType.APPLICATION_JSON));
+
+        assertThat(client.relatedTo("hero cycle", null, List.of(lock), 8)).containsExactly(lock.getId());
+    }
 }

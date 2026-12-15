@@ -264,4 +264,26 @@ class BrowseServiceTest {
         assertThatThrownBy(() -> service.insights(UUID.randomUUID()))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getStatus()).isEqualTo(HttpStatus.NOT_FOUND));
     }
+
+    @Test
+    void relatedListingsForASearchLeaveOutMyOwnAndKeepTheModelsOrder() {
+        Listing mine = listing(viewer, "My cycle lock");
+        Listing lock = listing(asha, "Cycle lock");
+        Listing pump = listing(ben, "Cycle pump");
+        when(listings.findByStatus(any(), any(Pageable.class))).thenReturn(new PageImpl<>(List.of(mine, lock, pump)));
+        when(advisor.relatedTo(eq("hero cycle"), any(), eq(List.of(lock, pump)), eq(8))).thenReturn(List.of(pump.getId(), lock.getId()));
+        when(advisor.rateDeals(any())).thenReturn(Map.of());
+        when(media.thumbnailUrls(any())).thenReturn(Map.of());
+        when(users.namesOf(any())).thenReturn(Map.of());
+
+        List<ListingCard> related = service.related("  hero cycle ", null, viewer, 8);
+
+        assertThat(related).extracting(ListingCard::title).containsExactly("Cycle pump", "Cycle lock");
+    }
+
+    @Test
+    void anEmptySearchHasNothingRelated() {
+        assertThat(service.related("  ", null, viewer, 8)).isEmpty();
+        verify(advisor, never()).relatedTo(any(), any(), any(), anyInt());
+    }
 }

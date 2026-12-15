@@ -93,10 +93,24 @@ public class MlServiceClient implements ListingAdvisor {
 
     @Override
     public List<UUID> similarTo(Listing target, Collection<Listing> candidates, int limit) {
+        return closest(forSimilarity(target, false), candidates, limit);
+    }
+
+    @Override
+    public List<UUID> relatedTo(String searchText, Category category, Collection<Listing> candidates, int limit) {
+        Map<String, Object> target = new HashMap<>();
+        target.put("title", searchText.length() > 120 ? searchText.substring(0, 120) : searchText);
+        if (category != null) {
+            target.put("category", category.name());
+        }
+        return closest(target, candidates, limit);
+    }
+
+    private List<UUID> closest(Map<String, Object> target, Collection<Listing> candidates, int limit) {
         if (candidates.isEmpty()) {
             return List.of();
         }
-        Map<String, Object> body = Map.of("target", forSimilarity(target, false),
+        Map<String, Object> body = Map.of("target", target,
                 "candidates", candidates.stream().map(l -> forSimilarity(l, true)).toList(), "limit", limit);
         return call("/similar", body, SimilarAnswer.class)
                 .map(a -> a.matches().stream().map(m -> UUID.fromString(m.id())).toList())

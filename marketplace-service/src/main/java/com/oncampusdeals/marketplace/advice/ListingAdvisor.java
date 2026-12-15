@@ -27,4 +27,7 @@ public interface ListingAdvisor {
 
     /** The candidates most like the target, closest first. Empty when there is no advice. */
     List<UUID> similarTo(Listing target, Collection<Listing> candidates, int limit);
+
+    /** The candidates closest to what someone searched for (category may be null). Empty when there is no advice. */
+    List<UUID> relatedTo(String searchText, Category category, Collection<Listing> candidates, int limit);
 }

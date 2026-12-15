@@ -22,6 +22,7 @@ import com.oncampusdeals.marketplace.advice.DealRating;
 import com.oncampusdeals.marketplace.advice.ListingAdvisor;
 import com.oncampusdeals.marketplace.common.ApiException;
 import com.oncampusdeals.marketplace.integration.UserDirectory;
+import com.oncampusdeals.marketplace.listing.Category;
 import com.oncampusdeals.marketplace.listing.Listing;
 import com.oncampusdeals.marketplace.listing.ListingRepository;
 import com.oncampusdeals.marketplace.listing.ListingStatus;
@@ -107,6 +108,21 @@ public class BrowseService {
         List<Listing> similar = advisor.similarTo(listing, candidates, SIMILAR_COUNT).stream()
                 .map(byId::get).filter(Objects::nonNull).toList();
         return new ListingInsights(deal, toCards(similar, advisor.rateDeals(similar)));
+    }
+
+    /**
+     * For a search: other listings that are about the same thing even if they do not contain the words,
+     * like a cycle lock for "hero cycle". The caller leaves out the ones the search already shows.
+     */
+    public List<ListingCard> related(String searchText, Category category, UUID viewerId, int limit) {
+        if (searchText == null || searchText.isBlank()) {
+            return List.of();
+        }
+        List<Listing> candidates = recentActive().stream().filter(l -> !l.getOwnerId().equals(viewerId)).toList();
+        Map<UUID, Listing> byId = candidates.stream().collect(Collectors.toMap(Listing::getId, l -> l));
+        List<Listing> related = advisor.relatedTo(searchText.trim(), category, candidates, limit).stream()
+                .map(byId::get).filter(Objects::nonNull).toList();
+        return toCards(related, advisor.rateDeals(related));
     }
 
     private List<Listing> recentActive() {

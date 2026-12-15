@@ -57,6 +57,13 @@ public class BrowseController {
         return service.topDeals(userId, Math.min(Math.max(limit, 1), 24));
     }
 
+    /** For a search: other listings about the same thing, closest first. */
+    @GetMapping("/related")
+    public List<ListingCard> related(@CurrentUser UUID userId, @RequestParam String q,
+            @RequestParam(required = false) Category category, @RequestParam(defaultValue = "12") int limit) {
+        return service.related(q, category, userId, Math.min(Math.max(limit, 1), 20));
+    }
+
     @GetMapping("/{id}/insights")
     public ListingInsights insights(@PathVariable UUID id) {
         return service.insights(id);
