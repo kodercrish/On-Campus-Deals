@@ -1,0 +1,29 @@
+{{- /* Horizontal autoscaling on CPU for every app that has an "hpa" block. Needs metrics-server. */}}
+{{- range $name, $app := .Values.apps }}
+{{- if $app.hpa }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "oncampus.labels" $ | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ $name }}
+  minReplicas: {{ $app.hpa.min }}
+  maxReplicas: {{ $app.hpa.max }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ $app.hpa.cpu }}
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 120   # do not drop a replica the moment a burst ends
+{{- end }}
+{{- end }}

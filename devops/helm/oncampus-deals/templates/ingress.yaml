@@ -1,0 +1,34 @@
+{{- /* The app through the gateway, and the photo storage on its own host (pre-signed URLs point there). */}}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: oncampus
+  labels:
+    {{- include "oncampus.labels" . | nindent 4 }}
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: 60m        # a video can be up to 50 MB
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"  # keep the chat WebSocket open
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  rules:
+    - host: {{ .Values.ingress.host }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: gateway
+                port:
+                  number: 8080
+    - host: {{ .Values.ingress.mediaHost }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: objectstore
+                port:
+                  number: 9000

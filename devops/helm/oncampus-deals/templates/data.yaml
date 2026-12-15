@@ -1,0 +1,202 @@
+{{- /* The stateful parts: PostgreSQL (three databases), Redis, and the S3-compatible object store. */}}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: postgres
+  labels:
+    {{- include "oncampus.labels" . | nindent 4 }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init
+  labels:
+    {{- include "oncampus.labels" . | nindent 4 }}
+data:
+  # Runs once, on an empty data directory. The passwords come from Vault (sourced as env vars).
+  init.sh: |
+    #!/bin/sh
+    set -e
+    psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" <<EOSQL
+    CREATE USER auth_db WITH PASSWORD '${AUTH_DB_PASSWORD}';
+    CREATE DATABASE auth_db OWNER auth_db;
+    CREATE USER marketplace_db WITH PASSWORD '${MARKETPLACE_DB_PASSWORD}';
+    CREATE DATABASE marketplace_db OWNER marketplace_db;
+    CREATE USER chat_db WITH PASSWORD '${CHAT_DB_PASSWORD}';
+    CREATE DATABASE chat_db OWNER chat_db;
+    EOSQL
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  labels:
+    app: postgres
+    {{- include "oncampus.labels" . | nindent 4 }}
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+      annotations:
+        {{- include "oncampus.vaultAnnotations" (dict "name" "postgres" "root" .) | nindent 8 }}
+    spec:
+      serviceAccountName: postgres
+      containers:
+        - name: postgres
+          image: {{ .Values.postgres.image }}
+          command: ["sh", "-c", ". /vault/secrets/env && exec docker-entrypoint.sh postgres"]
+          env:
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          ports:
+            - name: postgres
+              containerPort: 5432
+          readinessProbe:
+            exec: { command: ["pg_isready", "-U", "postgres"] }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 512Mi }
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d
+      volumes:
+        - name: init
+          configMap:
+            name: postgres-init
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: {{ .Values.postgres.storage }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  labels:
+    {{- include "oncampus.labels" . | nindent 4 }}
+spec:
+  selector:
+    app: postgres
+  ports:
+    - name: postgres
+      port: 5432
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  labels:
+    app: redis
+    {{- include "oncampus.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      containers:
+        - name: redis
+          image: {{ .Values.redis.image }}
+          ports:
+            - name: redis
+              containerPort: 6379
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits: { memory: 128Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  labels:
+    {{- include "oncampus.labels" . | nindent 4 }}
+spec:
+  selector:
+    app: redis
+  ports:
+    - name: redis
+      port: 6379
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: objectstore
+  labels:
+    {{- include "oncampus.labels" . | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: objectstore
+  labels:
+    app: objectstore
+    {{- include "oncampus.labels" . | nindent 4 }}
+spec:
+  serviceName: objectstore
+  replicas: 1
+  selector:
+    matchLabels:
+      app: objectstore
+  template:
+    metadata:
+      labels:
+        app: objectstore
+      annotations:
+        {{- include "oncampus.vaultAnnotations" (dict "name" "objectstore" "root" .) | nindent 8 }}
+    spec:
+      serviceAccountName: objectstore
+      containers:
+        - name: objectstore
+          image: {{ .Values.objectstore.image }}
+          command: ["sh", "-c", ". /vault/secrets/env && exec /etc/rustfs/entrypoint.sh rustfs"]
+          ports:
+            - name: s3
+              containerPort: 9000
+          readinessProbe:
+            httpGet: { path: /health, port: s3 }
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
+          volumeMounts:
+            - name: data
+              mountPath: /data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: {{ .Values.objectstore.storage }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: objectstore
+  labels:
+    {{- include "oncampus.labels" . | nindent 4 }}
+spec:
+  selector:
+    app: objectstore
+  ports:
+    - name: s3
+      port: 9000

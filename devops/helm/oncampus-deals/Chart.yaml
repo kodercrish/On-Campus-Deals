@@ -1,0 +1,6 @@
+apiVersion: v2
+name: oncampus-deals
+description: OnCampus Deals - the six services with PostgreSQL, Redis and the object store
+type: application
+version: 0.1.0
+appVersion: "1.0"
