@@ -25,8 +25,8 @@ describe('PriceHint', () => {
 
     const note = await screen.findByRole('status');
     expect(onSuggest).toHaveBeenCalledWith(input);
-    expect(note).toHaveTextContent('₹4,140.00');
-    expect(note).toHaveTextContent('₹3,380.00 to ₹4,890.00');
+    expect(note).toHaveTextContent('₹4,140');
+    expect(note).toHaveTextContent('₹3,380 to ₹4,890');
     await userEvent.click(screen.getByRole('button', { name: 'Use this price' }));
     expect(onUse).toHaveBeenCalledWith(4140);
   });
