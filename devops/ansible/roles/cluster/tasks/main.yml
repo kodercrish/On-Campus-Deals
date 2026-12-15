@@ -9,3 +9,4 @@
     - "{{ app_namespace }}"
     - "{{ vault_namespace }}"
     - "{{ logging_namespace }}"
+    - "{{ mlops_namespace }}"

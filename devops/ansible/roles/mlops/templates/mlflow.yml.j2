@@ -1,0 +1,84 @@
+# One MLflow server: runs and the registry in SQLite, model files on the same disk, served by MLflow
+# itself so the training job only needs the server's address.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mlflow-data
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mlflow
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate                  # one writer for the SQLite file
+  selector:
+    matchLabels: { app: mlflow }
+  template:
+    metadata:
+      labels: { app: mlflow }
+    spec:
+      containers:
+        - name: mlflow
+          image: ghcr.io/mlflow/mlflow:{{ mlflow_version }}
+          command:
+            - mlflow
+            - server
+            - --host=0.0.0.0
+            - --port=5000
+            - --backend-store-uri=sqlite:////mlflow/mlflow.db
+            - --artifacts-destination=/mlflow/artifacts
+            - --serve-artifacts
+            - --allowed-hosts=*
+            - --workers=1                 # one process is plenty here, and it keeps memory low
+          env:
+            # The server's background job runner (scheduled scoring, trace archiving) is not used here,
+            # and it starts a process per CPU of the machine: about 2 GB on its own.
+            - { name: MLFLOW_SERVER_ENABLE_JOB_EXECUTION, value: "false" }
+          ports:
+            - { name: http, containerPort: 5000 }
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 50m, memory: 256Mi }
+            limits: { memory: 768Mi }
+          volumeMounts:
+            - { name: data, mountPath: /mlflow }
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: mlflow-data }
+---
+# NodePort so the Jenkins container (on minikube's Docker network) reaches it at <node>:{{ mlflow_node_port }}.
+apiVersion: v1
+kind: Service
+metadata:
+  name: mlflow
+spec:
+  type: NodePort
+  selector: { app: mlflow }
+  ports:
+    - { name: http, port: 5000, targetPort: http, nodePort: {{ mlflow_node_port }} }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: mlflow
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: {{ mlflow_host }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: mlflow
+                port: { number: 5000 }

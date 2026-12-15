@@ -1,0 +1,16 @@
+# MLflow: the record of every training run and the model registry ("production" alias = live model).
+- name: MLflow server is in place
+  kubernetes.core.k8s:
+    namespace: "{{ mlops_namespace }}"
+    state: present
+    apply: true
+    definition: "{{ lookup('ansible.builtin.template', 'mlflow.yml.j2') | from_yaml_all | list }}"
+
+- name: MLflow is ready
+  kubernetes.core.k8s_info:
+    kind: Pod
+    namespace: "{{ mlops_namespace }}"
+    label_selectors: [app=mlflow]
+    wait: true
+    wait_condition: { type: Ready, status: "True" }
+    wait_timeout: 300

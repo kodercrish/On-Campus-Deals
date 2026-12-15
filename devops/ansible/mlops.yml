@@ -1,0 +1,6 @@
+# MLflow only: the "Train models" stage runs this before training, so the server is there even on a new cluster.
+- hosts: control
+  gather_facts: false
+  roles:
+    - cluster
+    - mlops

@@ -1,4 +1,4 @@
-# The whole environment, from an empty cluster: namespaces, Vault, logging (ELK) and the app.
+# The whole environment, from an empty cluster: namespaces, Vault, logging (ELK), MLflow and the app.
 #   ansible-playbook site.yml -e image_tag=<tag>
 - name: Set up the OnCampus Deals environment
   hosts: control
@@ -7,4 +7,5 @@
     - cluster
     - vault
     - logging
+    - mlops
     - app
