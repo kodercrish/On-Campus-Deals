@@ -21,6 +21,7 @@ New-Item -ItemType Directory -Force $logs | Out-Null
 $profileName = 'oncampus'
 $appUrl = 'http://oncampus.127.0.0.1.nip.io'
 $kibanaUrl = 'http://kibana.127.0.0.1.nip.io'
+$mlflowUrl = 'http://mlflow.127.0.0.1.nip.io'
 $jenkins = 'oncampus-ci-jenkins-1'
 
 function Say($text) { Write-Host "==> $text" -ForegroundColor Cyan }
@@ -123,5 +124,6 @@ if ($Seed -and $appUp) {
 Write-Host ''
 Write-Host "App      $appUrl" -ForegroundColor Green
 Write-Host "Kibana   $kibanaUrl"
+Write-Host "MLflow   $mlflowUrl"
 Write-Host 'Jenkins  http://localhost:9090  (admin, password JENKINS_ADMIN_PASSWORD in .env)'
 Write-Host 'Sample accounts: scripts/seed/catalog.py. Stop everything with scripts\stop.cmd.'
