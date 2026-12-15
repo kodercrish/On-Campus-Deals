@@ -30,7 +30,7 @@ Needs Docker Desktop and minikube. Secrets come from the project's `.env` (see `
 
 ```powershell
 minikube start -p oncampus --driver=docker --cpus=6 --memory=10240 --addons=ingress,metrics-server
-powershell -File devops\kubeconfig.ps1                        # lets Jenkins reach the cluster
+powershell -File devops\kubeconfig.ps1                        # lets Jenkins reach the cluster (Linux: devops/kubeconfig.sh)
 docker compose -f devops\docker-compose.yml --env-file .env up -d --build
 minikube tunnel -p oncampus                                    # keep running: serves the ingress on 127.0.0.1
 ```

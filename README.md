@@ -31,7 +31,9 @@ The ML service does five jobs: it suggests a price and a category while someone 
 
 `scripts\stop.cmd` stops it all and keeps the data. How a push becomes a deployment: [devops/README.md](devops/README.md).
 
-**For development, without Kubernetes:** `scripts\start-local.cmd` runs every service straight on this machine (Maven, uvicorn and the Vite dev server, with live reload) and tells you when to open http://localhost:8080. `scripts\stop-local.cmd` stops it. Logs are in `logs/`.
+**On Linux** the same is `scripts/start.sh` (add `--seed`) and `scripts/stop.sh`. There the ingress is on the cluster's own address instead of 127.0.0.1; the script prints the `/etc/hosts` line that makes the addresses above work.
+
+**For development, without Kubernetes:** `scripts\start-local.cmd` runs every service straight on this machine (Maven, uvicorn and the Vite dev server, with live reload) and tells you when to open http://localhost:8080. `scripts\stop-local.cmd` stops it. Logs are in `logs/`. On Linux: `scripts/start-local.sh` and `scripts/stop-local.sh`.
 
 **By hand**, step by step:
 
