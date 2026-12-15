@@ -1,11 +1,9 @@
-const rupees = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  maximumFractionDigits: 2,
-});
+const rupees = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
+const wholeRupees = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
 
+/** "₹1,400" for whole rupees, "₹1,250.50" otherwise. */
 export function formatPrice(amount: number): string {
-  return rupees.format(amount);
+  return Number.isInteger(amount) ? wholeRupees.format(amount) : rupees.format(amount);
 }
 
 /** "5 Jan, 10:30" */
