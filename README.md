@@ -61,7 +61,7 @@ You need Docker Desktop, JDK 21 or newer, Node 22, and Python 3.12 or newer.
        npm install
        npm run dev
 
-5. Open **http://localhost:8080** (the gateway, not 5173). On the login page, create an account with a name, email and password, or sign in as one of the sample students. Use two browser profiles (or an incognito window) to chat between two users. The page follows your system light or dark setting.
+5. Open **http://localhost:8080** (the gateway, not 5173). On the login page, create an account with a name, email and password, or sign in as one of the sample students. Use two browser profiles (or an incognito window) to chat between two users.
 
 6. **Sample data** (optional, with everything running): `python scripts/seed/seed.py` creates 14 students, about 150 listings with photos (some already sold) and about 30 chats. Sign in as `asha@campus.dev`, `ben@campus.dev` or `carol@campus.dev` (the shared sample password is `SEED_PASSWORD` in `scripts/seed/catalog.py`) to find chats waiting. Run it again with `--reset` to start over. The photos are in `scripts/seed/images` (from Unsplash, listed in `CREDITS.md`), and `scripts/seed/sample-listings` has extra photos and texts for posting listings by hand.
 
