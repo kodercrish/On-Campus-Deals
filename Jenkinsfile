@@ -1,6 +1,7 @@
 // OnCampus Deals CI/CD. Runs on every push to main (GitHub webhook):
-// test every service, build the six images, push them to Docker Hub tagged with the commit,
-// then Ansible deploys that tag to Kubernetes (Vault, logging and the app with Helm) and smoke-tests it.
+// test every service, retrain the ML models (recorded in MLflow, promoted only if better), build the six
+// images, push them to Docker Hub tagged with the commit, then Ansible deploys that tag to Kubernetes
+// (Vault, logging, MLflow and the app with Helm) and smoke-tests it. Last, a drift check on the live predictions.
 // The tools (JDK, Maven, Node, Python, Docker CLI, kubectl, Helm, Ansible) are in the Jenkins image: devops/jenkins.
 
 def javaServices = ['api-gateway', 'auth-service', 'marketplace-service', 'chat-service']
@@ -52,6 +53,28 @@ pipeline {
             }
         }
 
+        stage('Train models') {
+            environment {
+                // The models in use, kept between builds: a new one only replaces them if it scores better.
+                MODELS_HOME = "${env.JENKINS_HOME}/ml-models"
+            }
+            steps {
+                dir('devops/ansible') { sh 'ansible-playbook mlops.yml' }
+                dir('ml-service') {
+                    sh '''
+                        NODE=$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[0].address}')
+                        export MLFLOW_TRACKING_URI=http://$NODE:30500
+                        mkdir -p "$MODELS_HOME"
+                        rm -f release/*.joblib release/*.json
+                        cp "$MODELS_HOME"/* release/ 2>/dev/null || true
+                        # A new seed per build stands in for new data; the summary says what was promoted.
+                        .venv/bin/python -m training.train_all --models-dir release --seed "$BUILD_NUMBER"
+                        cp release/*.joblib release/*.json "$MODELS_HOME"/
+                    '''
+                }
+            }
+        }
+
         stage('Build images') {
             steps {
                 script {
@@ -86,6 +109,24 @@ pipeline {
                 dir('devops/ansible') {
                     // site.yml is idempotent: it makes sure Vault and logging are there, then rolls out this tag.
                     sh "ansible-playbook site.yml -e image_tag=${env.TAG}"
+                }
+            }
+        }
+
+        stage('Drift check') {
+            steps {
+                dir('ml-service') {
+                    // Live predictions (from Elasticsearch) against the models' answers on the training data.
+                    // A report to look at, not a gate: the HTML reports are kept with the build.
+                    sh '''
+                        .venv/bin/pip install -q -r requirements-drift.txt
+                        kubectl -n logging port-forward svc/elasticsearch 19200:9200 > /dev/null 2>&1 &
+                        PF=$!
+                        sleep 3
+                        .venv/bin/python -m monitoring.drift --models-dir release --es http://localhost:19200 --out drift                             || echo "drift check could not run"
+                        kill $PF
+                    '''
+                    archiveArtifacts artifacts: 'drift/*', allowEmptyArchive: true
                 }
             }
         }
