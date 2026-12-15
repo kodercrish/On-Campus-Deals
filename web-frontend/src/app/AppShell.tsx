@@ -18,7 +18,10 @@ export function AppShell() {
           <Outlet />
         </ErrorBoundary>
       </main>
-      <footer className="footer muted small">OnCampus Deals · version {VERSION}</footer>
+      <button type="button" className="back-to-top" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
+        Back to top
+      </button>
+      <footer className="footer">OnCampus Deals · buy and sell on your campus · version {VERSION}</footer>
     </ChatSocketProvider>
   );
 }

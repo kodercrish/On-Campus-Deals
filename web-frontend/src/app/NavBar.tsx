@@ -1,8 +1,8 @@
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '../shared/components/Button';
-import { Avatar } from '../shared/components/Avatar';
 import { Icon } from '../shared/components/Icon';
-import { CATEGORIES, CATEGORY_EMOJI } from '../shared/constants';
+import { CATEGORIES } from '../shared/constants';
+import type { Category } from '../shared/types';
 import { useAuth } from '../features/auth/AuthProvider';
 import { SearchBar } from '../features/browse/SearchBar';
 
@@ -10,69 +10,71 @@ export function NavBar() {
   const auth = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const category = params.get('category');
   const onHome = useLocation().pathname === '/';
+  const category = (onHome ? params.get('category') ?? '' : '') as Category | '';
+  const name = auth.status === 'in' ? auth.user.name.split(' ')[0] : '';
 
-  // Searching from any page lands on the results, keeping the chosen category.
-  function search(q: string) {
+  // Searching from any page lands on the results.
+  function search(q: string, scope: Category | '') {
     const next = new URLSearchParams();
     if (q) next.set('q', q);
-    if (category) next.set('category', category);
+    if (scope) next.set('category', scope);
     navigate({ pathname: '/', search: next.toString() });
   }
 
   return (
     <header className="site-header">
       <div className="header-main">
-        <Link to="/" className="brand">
+        <Link to="/" className="header-item brand">
           <span className="brand-mark">
-            <Icon name="bag" size={19} />
+            <Icon name="bag" size={24} />
           </span>
-          <span className="brand-name">
-            OnCampus <span>Deals</span>
-          </span>
+          oncampus<span className="brand-accent">.deals</span>
         </Link>
 
-        <SearchBar value={params.get('q') ?? ''} onSearch={search} />
+        <span className="header-item hide-small" aria-hidden="true">
+          <small>Selling on</small>
+          <strong>Your campus</strong>
+        </span>
+
+        <SearchBar value={onHome ? params.get('q') ?? '' : ''} category={category} onSearch={search} />
 
         <nav className="header-actions" aria-label="Main">
-          <NavLink to="/my-listings" className="header-link">
-            <Icon name="list" />
-            <span>My listings</span>
+          {auth.status === 'in' && (
+            <span className="header-item">
+              <small>Hello, {name}</small>
+              <Button variant="link" className="header-signout" onClick={() => void auth.logout()}>
+                Sign out
+              </Button>
+            </span>
+          )}
+          <NavLink to="/my-listings" className="header-item">
+            <small>Your</small>
+            <strong>My listings</strong>
           </NavLink>
-          <NavLink to="/chats" className="header-link">
-            <Icon name="chat" />
-            <span>My chats</span>
+          <NavLink to="/chats" className="header-item">
+            <small>Messages</small>
+            <strong>My chats</strong>
           </NavLink>
-          <Link to="/sell" className="btn btn-primary">
-            <Icon name="plus" size={16} />
+          <NavLink to="/sell" className="header-item sell-link">
+            <Icon name="plus" size={18} />
             Sell
-          </Link>
-        </nav>
-
-        {auth.status === 'in' && (
-          <div className="header-user">
-            <Avatar name={auth.user.name} />
-            <span className="header-user-name">{auth.user.name}</span>
-            <Button variant="link" onClick={() => void auth.logout()}>
-              Sign out
-            </Button>
-          </div>
-        )}
-      </div>
-
-      <div className="category-strip">
-        <nav className="category-strip-inner" aria-label="Categories">
-          <NavLink to="/" end className={() => (onHome && !category && !params.get('q') ? 'active' : '')}>
-            All
           </NavLink>
-          {CATEGORIES.map((c) => (
-            <NavLink key={c.value} to={`/?category=${c.value}`} className={() => (onHome && category === c.value ? 'active' : '')}>
-              <span aria-hidden="true">{CATEGORY_EMOJI[c.value]}</span> {c.label}
-            </NavLink>
-          ))}
         </nav>
       </div>
+
+      <nav className="category-strip" aria-label="Categories">
+        <NavLink to="/" end className={() => `all-link ${onHome && !category && !params.get('q') ? 'active' : ''}`}>
+          <Icon name="list" size={18} />
+          All
+        </NavLink>
+        {CATEGORIES.map((c) => (
+          <NavLink key={c.value} to={`/?category=${c.value}`} className={() => (category === c.value ? 'active' : '')}>
+            {c.label}
+          </NavLink>
+        ))}
+        <Link to="/?sort=price_asc">Under budget</Link>
+      </nav>
     </header>
   );
 }
