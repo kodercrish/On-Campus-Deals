@@ -16,8 +16,6 @@ foreach ($port in 8080, 8081, 8082, 8083, 8090, 5173) {
     }
 }
 
-if ($Wipe) {
-    docker compose -f (Join-Path $root 'docker-compose.yml') down -v
-} else {
-    docker compose -f (Join-Path $root 'docker-compose.yml') down
-}
+# Through cmd, so Docker's progress output (on stderr) is not shown as a PowerShell error.
+$volumes = if ($Wipe) { '-v' } else { '' }
+cmd /c "docker compose -f `"$root\docker-compose.yml`" down $volumes 2>&1"
