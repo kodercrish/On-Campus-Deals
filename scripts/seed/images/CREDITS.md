@@ -5,6 +5,8 @@ Sample photos for local testing. Each row says where it came from.
 | File | Title | Creator | License | Page | Image |
 |---|---|---|---|---|---|
 | a3-drawing-board-2.jpg | Folding drawing board | eam31 | BY-NC-SA 2.0 | https://www.flickr.com/photos/13656196@N00/53081744445 | https://api.openverse.org/v1/images/3eeade87-73ca-4fd8-b5ea-e8caef4f328b/thumb/ |
+| advanced-engineering-mathematics-1.jpg | advanced engineering mathematics | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1676302447092-14a103558511 |
+| advanced-engineering-mathematics-2.jpg | advanced engineering mathematics | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1708011271954-c0d2b3155ded |
 | arduino-starter-kit-1.jpg | Arduino 8-bit bitwise modulation synthesizer | ozfir | BY 2.0 | https://www.flickr.com/photos/194647935@N05/51775518805 | https://api.openverse.org/v1/images/3d81ed7a-77b4-4c2f-a55d-c546c2434609/thumb/ |
 | backpack-1.webp | White Faux Leather Backpack | DummyJSON | test data | https://dummyjson.com/docs/products | https://cdn.dummyjson.com/product-images/womens-bags/white-faux-leather-backpack/1.webp |
 | backpack-2.webp | White Faux Leather Backpack | DummyJSON | test data | https://dummyjson.com/docs/products | https://cdn.dummyjson.com/product-images/womens-bags/white-faux-leather-backpack/2.webp |
@@ -16,6 +18,10 @@ Sample photos for local testing. Each row says where it came from.
 | bluetooth-headphones-1.webp | Apple AirPods Max Silver | DummyJSON | test data | https://dummyjson.com/docs/products | https://cdn.dummyjson.com/product-images/mobile-accessories/apple-airpods-max-silver/1.webp |
 | bookshelf-1.jpg | Bookshelf Auto-biography #2 | anyjazz65 | BY-NC-SA 2.0 | https://www.flickr.com/photos/49024304@N00/2798302122 | https://api.openverse.org/v1/images/bf6c07fc-e9d8-46bc-820a-fb7d1e9ae850/thumb/ |
 | bookshelf-2.jpg | Bookshelf Shelves | Jay Mantri | CC0 1.0 | https://stocksnap.io/photo/bookshelf-shelves-14B430281B | https://api.openverse.org/v1/images/79b1dabd-4296-422c-918e-95cd772b7100/thumb/ |
+| bucket-and-mug-set-1.jpg | bucket and mug set | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1571759025475-b96e5a998013 |
+| bucket-and-mug-set-2.jpg | bucket and mug set | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1760546607676-76c2bd048112 |
+| calculus-problem-book-1.jpg | calculus problem book | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1632571401005-458e9d244591 |
+| calculus-problem-book-2.jpg | calculus problem book | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1509228468518-180dd4864904 |
 | carrom-board-1.jpg | Grandma bought Liam and Isaac a carrom board | avlxyz | BY-NC 2.0 | https://www.flickr.com/photos/10559879@N00/52688721989 | https://api.openverse.org/v1/images/deebdcb0-5300-41ca-b2ee-fb49fa8b6145/thumb/ |
 | chess-set-2.jpg | Aztec design for the chess board. Sony A7 IV | Phd_photo_37 | BY-NC-ND 2.0 | https://www.flickr.com/photos/189350094@N08/52521638305 | https://api.openverse.org/v1/images/b93dcfc0-cc6c-4c5f-9649-9ff1093e0318/thumb/ |
 | clothes-hangers-set-1.jpg | The fence clothes hanger | Henry Söderlund | BY 2.0 | https://www.flickr.com/photos/46563758@N04/52298669886 | https://api.openverse.org/v1/images/a6ad3333-ad1e-448f-8f8a-a885b0d5c8a5/thumb/ |
@@ -26,12 +32,19 @@ Sample photos for local testing. Each row says where it came from.
 | cycle-pump-2.jpg | Pumped Up! | Jo Zimny Photos | BY-NC-ND 2.0 | https://www.flickr.com/photos/78814955@N00/51327955886 | https://api.openverse.org/v1/images/4f7e9ebb-d8d9-497f-9995-2c1e00f652f9/thumb/ |
 | data-structures-and-algorithms-book-1.jpg | Shhhhh, don't tell Donald Knuth... | dullhunk | BY 2.0 | https://www.flickr.com/photos/14829735@N00/52262650051 | https://api.openverse.org/v1/images/f4946cb0-b580-4cff-bd2c-2d6a8afc9a0b/thumb/ |
 | desk-lamp-led-1.webp | Table Lamp | DummyJSON | test data | https://dummyjson.com/docs/products | https://cdn.dummyjson.com/product-images/home-decoration/table-lamp/1.webp |
+| digital-electronics-textbook-1.jpg | digital electronics textbook | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1553408226-42ecf81a214c |
+| digital-electronics-textbook-2.jpg | digital electronics textbook | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1565608438257-fac3c27beb36 |
 | drafter-1.jpg | Vintage Anson Drafting Tools Tie Bar, About 3.5 Inches Wide | France1978 | BY-SA 2.0 | https://www.flickr.com/photos/51764518@N02/54007788899 | https://api.openverse.org/v1/images/7f6036a1-986b-4b22-b0c1-9baba59dbf66/thumb/ |
 | drafter-2.jpg | Compass Drafting | Jeff Sheldon | CC0 1.0 | https://stocksnap.io/photo/compass-drafting-5304C4F098 | https://api.openverse.org/v1/images/9abea49f-faea-4d1d-b3ec-a857f47d7a71/thumb/ |
 | earphones-with-mic-1.webp | Beats Flex Wireless Earphones | DummyJSON | test data | https://dummyjson.com/docs/products | https://cdn.dummyjson.com/product-images/mobile-accessories/beats-flex-wireless-earphones/1.webp |
 | electric-kettle-1.jpg | Electric kettle by Russell Hobbs | Russell Hobbs Ltd | BY-NC-SA 4.0 | https://collection.sciencemuseumgroup.org.uk/objects/co8419734/electric-kettle-by-russell-hobbs | https://api.openverse.org/v1/images/a6bb090a-9a07-45c0-80d4-f4515419fbfe/thumb/ |
 | electric-kettle-2.jpg | Electric kettle by Russell Hobbs | Russell Hobbs Ltd | BY-NC-SA 4.0 | https://collection.sciencemuseumgroup.org.uk/objects/co8419734/electric-kettle-by-russell-hobbs | https://api.openverse.org/v1/images/02398ea0-0ba7-4491-a218-24141c79d3f2/thumb/ |
+| engineering-physics-textbook-1.jpg | engineering physics textbook | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1756829007483-414057ed33cd |
+| engineering-physics-textbook-2.jpg | engineering physics textbook | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1754304342453-927ae7740b99 |
+| english-grammar-and-composition-1.jpg | english grammar and composition | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1565022536102-f7645c84354a |
+| english-grammar-and-composition-2.jpg | english grammar and composition | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1451226428352-cf66bf8a0317 |
 | extension-board-2.jpg | Duo Stand - Power strip | harriscountyelections | BY 2.0 | https://www.flickr.com/photos/194771812@N08/52169724123 | https://api.openverse.org/v1/images/d4265a2c-ec69-4fb4-aca4-acdfe03edd94/thumb/ |
+| folding-bed-1.jpg | folding bed | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1665791567294-9eb514fa3dd6 |
 | football-1.webp | Football | DummyJSON | test data | https://dummyjson.com/docs/products | https://cdn.dummyjson.com/product-images/sports-accessories/football/1.webp |
 | formal-shirt-1.webp | Men Check Shirt | DummyJSON | test data | https://dummyjson.com/docs/products | https://cdn.dummyjson.com/product-images/mens-shirts/men-check-shirt/1.webp |
 | formal-shirt-2.webp | Men Check Shirt | DummyJSON | test data | https://dummyjson.com/docs/products | https://cdn.dummyjson.com/product-images/mens-shirts/men-check-shirt/2.webp |
@@ -40,6 +53,8 @@ Sample photos for local testing. Each row says where it came from.
 | fountain-pen-1.jpg | point of fountain pen (in explore) | yawning hunter | BY 2.0 | https://www.flickr.com/photos/192679240@N05/52502237054 | https://api.openverse.org/v1/images/f8e4c039-2342-4c4c-8679-d08c745cb44c/thumb/ |
 | fountain-pen-2.jpg | Fountain Pens | T. Christensen | BY-NC-ND 2.0 | https://www.flickr.com/photos/32586007@N00/44604337861 | https://api.openverse.org/v1/images/5f0175d2-2a5f-47ad-8b8e-18af20dbfffe/thumb/ |
 | gate-preparation-guide-1.jpg | Exam Study Aids on Reserve. Ask at Circulation! | College of William & Mary Law Library | BY-NC-ND 2.0 | https://www.flickr.com/photos/23138801@N04/52015439386 | https://api.openverse.org/v1/images/791782fa-7352-4eca-a1ab-c8af6fa8b9f0/thumb/ |
+| gear-cycle-21-speed-1.jpg | gear cycle 21 speed | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1532298229144-0ec0c57515c7 |
+| gear-cycle-21-speed-2.jpg | gear cycle 21 speed | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1576435728678-68d0fbf94e91 |
 | geometry-box-1.jpg | Geometry set including set square belonging to Major J F Doe | Cary and Company | BY-NC-SA 4.0 | https://collection.sciencemuseumgroup.org.uk/objects/co8098493/geometry-set-including-set-square-belonging-to-major-j-f-doelberg | https://api.openverse.org/v1/images/868bfbd1-c865-41f6-bfa6-19a0a4e4486a/thumb/ |
 | gym-dumbbells-set-1.jpg | Weights Dumbbells | Skitter Photo | CC0 1.0 | https://stocksnap.io/photo/weights-dumbbells-QP7WI19WFG | https://api.openverse.org/v1/images/e560ed52-7626-45a6-ab61-1a6eb32c52ba/thumb/ |
 | hero-sprint-cycle-2.jpg | Shop Front and Decorative Bicycle | Jocelyn777 Love Europe | BY-SA 2.0 | https://www.flickr.com/photos/42201095@N03/52599526501 | https://api.openverse.org/v1/images/bf279382-8334-4588-88c2-31035a78c33a/thumb/ |
@@ -48,22 +63,38 @@ Sample photos for local testing. Each row says where it came from.
 | hoodie-2.jpg | 1/ 6th scale XXL yellow hoodie and black baggy jeans trouser | Buy 1/6th scale clothes from Hegemony77 | BY-NC-SA 2.0 | https://www.flickr.com/photos/51433358@N04/51889681117 | https://api.openverse.org/v1/images/bb4d2962-10b8-4c15-8ed2-d4e2fb3add8f/thumb/ |
 | induction-cooktop-1.webp | Electric Stove | DummyJSON | test data | https://dummyjson.com/docs/products | https://cdn.dummyjson.com/product-images/kitchen-accessories/electric-stove/1.webp |
 | induction-cooktop-2.webp | Electric Stove | DummyJSON | test data | https://dummyjson.com/docs/products | https://cdn.dummyjson.com/product-images/kitchen-accessories/electric-stove/2.webp |
+| jeans-1.jpg | jeans | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1602293589930-45aad59ba3ab |
+| jeans-2.jpg | jeans | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1714729382668-7bc3bb261662 |
 | kids-cycle-1.jpg | Kid bicycle | hnmntn | BY-NC 2.0 | https://www.flickr.com/photos/193313739@N02/52050445939 | https://api.openverse.org/v1/images/d328dea7-ae9f-436b-8083-55ab6398a3d1/thumb/ |
+| kurta-1.jpg | kurta | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1727835523545-70ee992b5763 |
+| kurta-2.jpg | kurta | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1655288828238-21d86ec971c3 |
+| lab-coat-1.jpg | lab coat | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1758691463582-11aea602cd4a |
+| lab-coat-2.jpg | lab coat | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1760074032600-36943c264fbf |
 | ladies-cycle-1.jpg | An old lady's bicycle used to hold flower baskets outside a  | Anguskirk | BY-NC-ND 2.0 | https://www.flickr.com/photos/27712868@N05/29180457244 | https://api.openverse.org/v1/images/66850fc3-6c8f-414c-9a6f-d63ed9fb4a39/thumb/ |
 | laptop-8gb-ram-1.webp | Lenovo Yoga 920 | DummyJSON | test data | https://dummyjson.com/docs/products | https://cdn.dummyjson.com/product-images/laptops/lenovo-yoga-920/1.webp |
 | laptop-8gb-ram-2.webp | Lenovo Yoga 920 | DummyJSON | test data | https://dummyjson.com/docs/products | https://cdn.dummyjson.com/product-images/laptops/lenovo-yoga-920/2.webp |
+| let-us-c-programming-book-1.jpg | let us c programming book | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1580121441575-41bcb5c6b47c |
+| let-us-c-programming-book-2.jpg | let us c programming book | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1565229284535-2cbbe3049123 |
 | lunch-box-1.webp | Lunch Box | DummyJSON | test data | https://dummyjson.com/docs/products | https://cdn.dummyjson.com/product-images/kitchen-accessories/lunch-box/1.webp |
 | lunch-box-2.jpg | garlic shrimp lunch box | thomas pix | BY 2.0 | https://www.flickr.com/photos/89804841@N00/295529893 | https://api.openverse.org/v1/images/5883995c-128a-4482-a38d-0566f9ed0122/thumb/ |
 | mechanical-keyboard-1.jpg | Mechanical keyboard | phithanhviet | BY 2.0 | https://www.flickr.com/photos/99146016@N07/52309916271 | https://api.openverse.org/v1/images/4c549a6a-695c-4ba7-b11a-1fec9952a9d3/thumb/ |
 | mechanical-keyboard-2.jpg | Mechanical Keyboard | phithanhviet | BY 2.0 | https://www.flickr.com/photos/99146016@N07/52310089100 | https://api.openverse.org/v1/images/82539847-6fae-4577-9eea-e279478649d6/thumb/ |
 | monitor-24-inch-1.jpg | Computer Monitors | Tran Mau Tri Tam | CC0 1.0 | https://stocksnap.io/photo/computer-monitors-SLZRDLFT96 | https://api.openverse.org/v1/images/42f30356-c8c4-4eb0-b1c5-8bd4ca05e336/thumb/ |
+| mountain-bike-1.jpg | mountain bike | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1780004189175-202169141544 |
+| mountain-bike-2.jpg | mountain bike | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1534146789009-76ed5060ec70 |
 | notebook-pack-1.jpg | old school notebook | jessamyn | BY-NC-SA 2.0 | https://www.flickr.com/photos/35034353562@N01/51385349676 | https://api.openverse.org/v1/images/2c2154fb-ef2a-486a-90f3-b238a588c116/thumb/ |
 | novel-paperback-1.jpg | 19th March 2017 | themostinept | BY-SA 2.0 | https://www.flickr.com/photos/46123010@N04/33495745656 | https://api.openverse.org/v1/images/014199a1-3448-4af9-bf3a-135e0e9bcf56/thumb/ |
 | novel-paperback-2.jpg | 24th October 2021 | themostinept | BY-SA 2.0 | https://www.flickr.com/photos/46123010@N04/51624998942 | https://api.openverse.org/v1/images/a53822e9-7f09-4eeb-aa41-1f265b163563/thumb/ |
 | office-chair-1.webp | Knoll Saarinen Executive Conference Chair | DummyJSON | test data | https://dummyjson.com/docs/products | https://cdn.dummyjson.com/product-images/furniture/knoll-saarinen-executive-conference-chair/1.webp |
 | office-chair-2.webp | Knoll Saarinen Executive Conference Chair | DummyJSON | test data | https://dummyjson.com/docs/products | https://cdn.dummyjson.com/product-images/furniture/knoll-saarinen-executive-conference-chair/2.webp |
+| operating-systems-concepts-book-1.jpg | operating systems concepts book | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1714146681182-8604e3c7333a |
+| operating-systems-concepts-book-2.jpg | operating systems concepts book | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1732304719660-e189c9b35225 |
+| organic-chemistry-textbook-1.jpg | organic chemistry textbook | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1716471330501-b443b15a716f |
+| organic-chemistry-textbook-2.jpg | organic chemistry textbook | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1758876569703-ea9b21463691 |
 | padlock-set-1.jpg | Padlock | GeorgeTan#3 - OFF permanently | PDM 1.0 | https://www.flickr.com/photos/190270151@N02/51433307774 | https://api.openverse.org/v1/images/9ef01784-2a96-4bdb-9825-bda22a674bd2/thumb/ |
 | padlock-set-2.jpg | Chain with padlock on a black pole | Ivan Radic | BY 2.0 | https://www.flickr.com/photos/26344495@N05/51349656358 | https://api.openverse.org/v1/images/cdeb3237-ca85-45b8-bd37-4ab352b8014f/thumb/ |
+| pen-stand-and-organiser-1.jpg | pen stand and organiser | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1767116291082-8a34a33554d9 |
+| pen-stand-and-organiser-2.jpg | pen stand and organiser | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1639917290489-4a4eb2a6aa3a |
 | plastic-chair-1.jpg | plastic chair | chrisinplymouth | BY-NC-SA 2.0 | https://www.flickr.com/photos/21450297@N06/19042106074 | https://api.openverse.org/v1/images/cd93acf7-8195-430d-9ea7-82b3b98a12a8/thumb/ |
 | portable-bluetooth-speaker-2.jpg | Bluetooth Speaker Grille. | PangolinOne | BY-NC-SA 2.0 | https://www.flickr.com/photos/39745335@N06/51494185406 | https://api.openverse.org/v1/images/a9b6c39e-d591-43ec-bc14-51c7fed67c28/thumb/ |
 | power-bank-10000mah-1.webp | Apple MagSafe Battery Pack | DummyJSON | test data | https://dummyjson.com/docs/products | https://cdn.dummyjson.com/product-images/mobile-accessories/apple-magsafe-battery-pack/1.webp |
@@ -85,7 +116,11 @@ Sample photos for local testing. Each row says where it came from.
 | smartphone-2.webp | Samsung Galaxy S10 | DummyJSON | test data | https://dummyjson.com/docs/products | https://cdn.dummyjson.com/product-images/smartphones/samsung-galaxy-s10/2.webp |
 | sneakers-1.webp | Puma Future Rider Trainers | DummyJSON | test data | https://dummyjson.com/docs/products | https://cdn.dummyjson.com/product-images/mens-shoes/puma-future-rider-trainers/1.webp |
 | sneakers-2.webp | Puma Future Rider Trainers | DummyJSON | test data | https://dummyjson.com/docs/products | https://cdn.dummyjson.com/product-images/mens-shoes/puma-future-rider-trainers/2.webp |
+| sports-jacket-1.jpg | sports jacket | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1643622782660-30dedcd8d75a |
+| sports-jacket-2.jpg | sports jacket | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1758390175578-245ec86d0348 |
 | stapler-and-punch-2.jpg | Shrunken stapler -[ HMM ]- | Carbon Arc | BY-NC-SA 2.0 | https://www.flickr.com/photos/41002268@N03/52334121987 | https://api.openverse.org/v1/images/43354425-b3b0-4989-9eb7-e04a86842ebe/thumb/ |
+| steel-wardrobe-1.jpg | steel wardrobe | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1786892764966-d45b36a8a002 |
+| steel-wardrobe-2.jpg | steel wardrobe | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1774013678825-44049e1f1dcf |
 | steel-water-bottle-2.jpg | H2O + Fe + C + Ni + Cr | HooverStreetStudios | BY-NC 2.0 | https://www.flickr.com/photos/68686397@N00/53943962479 | https://api.openverse.org/v1/images/2816a5c9-0f78-4f32-9f82-65df35d81d42/thumb/ |
 | sticky-notes-pack-1.jpg | Self-Care - Sticky Notes | Chronic Joy | BY-NC 2.0 | https://www.flickr.com/photos/148283563@N04/52102011541 | https://api.openverse.org/v1/images/7d8cd2a0-c419-4a88-b067-3280d6584e93/thumb/ |
 | sticky-notes-pack-2.jpg | You Sent Me Sticky Notes | kevinspencer.org | BY-NC 2.0 | https://www.flickr.com/photos/55043824@N00/52180876269 | https://api.openverse.org/v1/images/1895dc38-0e09-4692-b3a8-a100aea786d0/thumb/ |
@@ -93,12 +128,20 @@ Sample photos for local testing. Each row says where it came from.
 | suitcase-trolley-1.jpg | Cats in Suitcases | Stabbur's Master | BY-SA 2.0 | https://www.flickr.com/photos/124651729@N04/51305517935 | https://api.openverse.org/v1/images/2c9cbdb8-18b0-44de-96d2-700df8bcc76f/thumb/ |
 | t-shirt-combo-pack-1.webp | Gigabyte Aorus Men Tshirt | DummyJSON | test data | https://dummyjson.com/docs/products | https://cdn.dummyjson.com/product-images/mens-shirts/gigabyte-aorus-men-tshirt/1.webp |
 | t-shirt-combo-pack-2.webp | Gigabyte Aorus Men Tshirt | DummyJSON | test data | https://dummyjson.com/docs/products | https://cdn.dummyjson.com/product-images/mens-shirts/gigabyte-aorus-men-tshirt/2.webp |
+| table-fan-1.jpg | table fan | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1565151443833-29bf2ba5dd8d |
+| table-fan-2.jpg | table fan | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1564510182791-29645da7fac4 |
+| table-tennis-bat-set-1.jpg | table tennis bat set | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1609710228159-0fa9bd7c0827 |
+| table-tennis-bat-set-2.jpg | table tennis bat set | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1611251135345-18c56206b863 |
 | tablet-10-inch-1.webp | Samsung Galaxy Tab S8 Plus Grey | DummyJSON | test data | https://dummyjson.com/docs/products | https://cdn.dummyjson.com/product-images/tablets/samsung-galaxy-tab-s8-plus-grey/1.webp |
 | tablet-10-inch-2.webp | Samsung Galaxy Tab S8 Plus Grey | DummyJSON | test data | https://dummyjson.com/docs/products | https://cdn.dummyjson.com/product-images/tablets/samsung-galaxy-tab-s8-plus-grey/2.webp |
 | tennis-racket-1.webp | Tennis Racket | DummyJSON | test data | https://dummyjson.com/docs/products | https://cdn.dummyjson.com/product-images/sports-accessories/tennis-racket/1.webp |
 | tennis-racket-2.jpg | Tennis Racket | Krzysztof%20Puszczy%u0144ski | CC0 1.0 | https://stocksnap.io/photo/tennis-racket-8ODE0WIMD9 | https://api.openverse.org/v1/images/37c53b89-b823-4cec-bc6f-6eb7c7ad68a8/thumb/ |
 | thermodynamics-textbook-1.jpg | Book: key work on relativistic thermodynamics | unknown | BY-NC-SA 4.0 | https://collection.sciencemuseumgroup.org.uk/objects/co8863515/book-key-work-on-relativistic-thermodynamics | https://api.openverse.org/v1/images/3fcef8ae-2a15-49c8-b854-5ac6b9054c10/thumb/ |
 | thermodynamics-textbook-2.jpg | Book: key work on relativistic thermodynamics | unknown | BY-NC-SA 4.0 | https://collection.sciencemuseumgroup.org.uk/objects/co8863515/book-key-work-on-relativistic-thermodynamics | https://api.openverse.org/v1/images/a3709ccb-9907-4fe0-8579-34ede1ca4425/thumb/ |
+| wall-mirror-1.jpg | wall mirror | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1719861553600-867d1f01ac03 |
+| wall-mirror-2.jpg | wall mirror | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1688650963441-a4ce8fa08d50 |
+| webcam-1080p-1.jpg | webcam 1080p | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1623949556303-b0d17d198863 |
+| webcam-1080p-2.jpg | webcam 1080p | Unsplash photographer | Unsplash License | https://unsplash.com/license | https://images.unsplash.com/photo-1614588876378-b2ffa4520c22 |
 | winter-jacket-2.jpg | Purple winter jackets | chris.rycroft | BY 2.0 | https://www.flickr.com/photos/193316968@N06/52082415971 | https://api.openverse.org/v1/images/0acc4b49-6a3f-409a-bf25-49025cc21622/thumb/ |
 | wireless-mouse-1.jpg | 2024 (365 challenge No. 2) - Week 15 (mostly white) Day 1 -  | ambabheg | BY 2.0 | https://www.flickr.com/photos/31518985@N04/53639425778 | https://api.openverse.org/v1/images/5e2e3191-2c6b-44f8-98e2-284a25fc32e1/thumb/ |
 | wireless-mouse-2.jpg | A black computer mouse lies beside the laptop, suggesting a  | nenadstojkovicart | BY 2.0 | https://www.flickr.com/photos/202846129@N03/54568796325 | https://api.openverse.org/v1/images/9afcb488-3bc7-4a45-bf9f-9693a56c22c6/thumb/ |
