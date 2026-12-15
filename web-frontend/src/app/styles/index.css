@@ -1,4 +1,4 @@
-@import './tokens.css';
+@import '../../theme/theme.css';
 @import './base.css';
 @import './layout.css';
 @import './browse.css';
