@@ -63,12 +63,17 @@ class ChatRepositoryPersistenceTest {
     @Test
     void theSameBuyerCanChatOnDifferentListingsAndTwoBuyersOnOne() {
         UUID listing = UUID.randomUUID();
+        UUID otherListing = UUID.randomUUID();
+        UUID otherBuyer = UUID.randomUUID();
         newChat(listing, seller, buyer, t0);
 
-        newChat(UUID.randomUUID(), seller, buyer, t0);
-        newChat(listing, seller, UUID.randomUUID(), t0);
+        newChat(otherListing, seller, buyer, t0);
+        newChat(listing, seller, otherBuyer, t0);
 
-        assertThat(chats.count()).isEqualTo(3);
+        // Checked one by one: other test classes share this database, so the total is not ours to count.
+        assertThat(chats.findByListingIdAndBuyerId(listing, buyer)).isPresent();
+        assertThat(chats.findByListingIdAndBuyerId(otherListing, buyer)).isPresent();
+        assertThat(chats.findByListingIdAndBuyerId(listing, otherBuyer)).isPresent();
     }
 
     @Test
