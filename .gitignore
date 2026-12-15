@@ -7,3 +7,6 @@ target/
 # local run
 logs/
 __pycache__/
+.env
+# devops: generated kubeconfig
+devops/.kube/

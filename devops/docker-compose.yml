@@ -1,0 +1,54 @@
+# The CI side: Jenkins, plus the way GitHub's webhook reaches it (ngrok tunnel -> router -> Jenkins).
+#   docker compose -f devops/docker-compose.yml --env-file .env up -d --build
+# Jenkins: http://localhost:9090 (user admin, password JENKINS_ADMIN_PASSWORD in .env)
+name: oncampus-ci
+
+services:
+  jenkins:
+    build: ./jenkins
+    image: oncampus-jenkins:latest
+    restart: unless-stopped
+    ports:
+      - "9090:8080"
+    environment:
+      JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD}
+      DOCKERHUB_USERNAME: ${DOCKERHUB_USERNAME}
+      DOCKER_PAT: ${DOCKER_PAT}
+      GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET}
+    volumes:
+      - jenkins-home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./.kube:/kube:ro                      # kubeconfig for the minikube cluster (made by devops/kubeconfig.ps1)
+    networks:
+      - ci
+      - cluster                               # minikube's network, so Jenkins can reach the Kubernetes API
+
+  router:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    volumes:
+      - ./router/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      - ci
+    depends_on:
+      - jenkins
+
+  ngrok:
+    image: ngrok/ngrok:3
+    restart: unless-stopped
+    command: ["http", "--url=${NGROK_DOMAIN}", "router:80"]
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTH_TOKEN}
+    networks:
+      - ci
+    depends_on:
+      - router
+
+volumes:
+  jenkins-home:
+
+networks:
+  ci:
+  cluster:
+    external: true
+    name: oncampus                            # created by "minikube start -p oncampus"

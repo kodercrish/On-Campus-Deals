@@ -1,0 +1,63 @@
+# Jenkins configured as code (JCasC). Values like ${DOCKER_PAT} come from the project's .env,
+# passed in by devops/docker-compose.yml. Nothing here is a secret.
+jenkins:
+  systemMessage: "OnCampus Deals CI/CD"
+  numExecutors: 4
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: admin
+          password: ${JENKINS_ADMIN_PASSWORD}
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          - usernamePassword:
+              scope: GLOBAL
+              id: dockerhub
+              description: Docker Hub, for pushing the images
+              username: ${DOCKERHUB_USERNAME}
+              password: ${DOCKER_PAT}
+          - string:
+              scope: GLOBAL
+              id: github-webhook-secret
+              description: Shared secret of the GitHub webhook
+              secret: ${GITHUB_WEBHOOK_SECRET}
+
+unclassified:
+  location:
+    url: http://localhost:9090/
+  gitHubPluginConfig:
+    hookSecretConfigs:
+      - credentialsId: github-webhook-secret
+
+jobs:
+  - script: |
+      pipelineJob('oncampus-deals') {
+        description('Test, build, push and deploy on every push to main.')
+        properties {
+          githubProjectUrl('https://github.com/kodercrish/On-Campus-Deals/')
+          pipelineTriggers {
+            triggers {
+              githubPush()
+            }
+          }
+        }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { url('https://github.com/kodercrish/On-Campus-Deals.git') }
+                branch('*/main')
+              }
+            }
+            scriptPath('Jenkinsfile')
+            lightweight(true)
+          }
+        }
+      }
