@@ -5,7 +5,7 @@
     chart_ref: "{{ chart_path }}"
     release_namespace: "{{ app_namespace }}"
     wait: true
-    wait_timeout: 10m
+    timeout: 10m0s
     atomic: true                      # a rollout that does not become healthy is rolled back
     values:
       image:
