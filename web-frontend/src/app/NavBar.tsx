@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '../shared/components/Button';
 import { Icon } from '../shared/components/Icon';
+import { Logo } from '../shared/components/Logo';
 import { CATEGORIES } from '../shared/constants';
 import type { Category } from '../shared/types';
 import { useAuth } from '../features/auth/AuthProvider';
@@ -33,11 +34,8 @@ export function NavBar() {
   return (
     <header className="site-header">
       <div className="header-main">
-        <Link to="/" className="header-item brand">
-          <span className="brand-mark">
-            <Icon name="bag" size={24} />
-          </span>
-          oncampus<span className="brand-accent">.deals</span>
+        <Link to="/" className="header-item brand" aria-label="OnCampus Deals home">
+          <Logo />
         </Link>
 
         <span className="header-item hide-small" aria-hidden="true">

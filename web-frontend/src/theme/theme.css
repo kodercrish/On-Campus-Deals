@@ -2,73 +2,80 @@
  * The theme. Every colour, font, radius and shadow in the app comes from here: the other
  * stylesheets and the components only use these variables. To restyle the app, change this file.
  * (A test fails if a colour is written anywhere else.)
+ *
+ * "Evergreen": the same logic as a big online shop's palette, in other colours.
+ *  - a very dark frame (header, category bar) that the products stand out against;
+ *  - one warm colour (marigold) for everything you act on: search, the main button, the logo;
+ *  - a second, hotter warm colour (coral) for the second action;
+ *  - cool links, a light neutral page, white cards, and red kept only for deals.
  */
 :root {
   /* ---- page and text ---- */
-  --color-page: #eaeded;
+  --color-page: #edf1ee;
   --color-surface: #ffffff;
-  --color-surface-muted: #f7f8f8;
-  --color-text: #0f1111;
-  --color-text-soft: #333333;
-  --color-text-muted: #565959;
-  --color-border: #d5d9d9;
-  --color-border-strong: #888c8c;
-  --color-link: #007185;
-  --color-link-hover: #c7511f;
-  --color-focus: #e77600;
-  --color-overlay: rgb(15 17 17 / 55%);
+  --color-surface-muted: #f5f8f6;
+  --color-text: #0f1a17;
+  --color-text-soft: #2f3b37;
+  --color-text-muted: #56635e;
+  --color-border: #d2dbd6;
+  --color-border-strong: #86928c;
+  --color-link: #0b6b86;
+  --color-link-hover: #c2410c;
+  --color-focus: #e08a00;
+  --color-overlay: rgb(12 36 32 / 55%);
 
   /* ---- header ---- */
-  --color-header: #131921;
-  --color-header-2: #232f3e;            /* the category bar under the header */
+  --color-header: #0c2420;
+  --color-header-2: #163a33;            /* the category bar under the header */
+  --color-header-3: #1f4a42;            /* "Back to top" above the footer */
   --color-header-text: #ffffff;
-  --color-header-text-muted: #cccccc;
+  --color-header-text-muted: #b9cbc4;
   --color-header-hover: #ffffff;        /* outline around a header item on hover */
-  --color-search-button: #febd69;
-  --color-search-button-hover: #f3a847;
-  --color-search-select: #e6e6e6;
-  --color-logo-accent: #ff9900;
-  --color-header-3: #37475a;            /* "Back to top" above the footer */
-  --color-hero-top: #232f3e;
-  --color-hero-bottom: #37475a;
+  --color-search-button: #ffc53d;
+  --color-search-button-hover: #f5b014;
+  --color-search-select: #e3ebe7;
+  --color-logo-accent: #ffb627;
+  --color-logo-ink: #0c2420;            /* the hole and cap cut out of the logo's tag */
+  --color-hero-top: #163a33;
+  --color-hero-bottom: #2a5a50;
   --color-hero-text: #ffffff;
 
   /* ---- buttons ---- */
-  --color-button-primary: #ffd814;
-  --color-button-primary-hover: #f7ca00;
-  --color-button-primary-border: #fcd200;
-  --color-button-secondary: #ffa41c;
-  --color-button-secondary-hover: #fa8900;
-  --color-button-secondary-border: #ff8f00;
-  --color-button-text: #0f1111;
+  --color-button-primary: #ffcf4a;
+  --color-button-primary-hover: #f7c13b;
+  --color-button-primary-border: #f3bd24;
+  --color-button-secondary: #ff8a5c;
+  --color-button-secondary-hover: #f97a48;
+  --color-button-secondary-border: #f57340;
+  --color-button-text: #0f1a17;
   --color-button-plain: #ffffff;
-  --color-button-plain-hover: #f7fafa;
+  --color-button-plain-hover: #f5f8f6;
 
   /* ---- states ---- */
-  --color-price: #0f1111;
-  --color-deal: #cc0c39;                /* "-27%" and the deal badge */
+  --color-price: #0f1a17;
+  --color-deal: #c81e4a;                /* "-27%" and the deal badge */
   --color-deal-text: #ffffff;
-  --color-success: #007600;
-  --color-success-bg: #eaf6ea;
+  --color-success: #0a7d4f;
+  --color-success-bg: #e6f4ec;
   --color-warning: #8a5a00;
-  --color-warning-bg: #fff8e6;
-  --color-danger: #b12704;
-  --color-danger-bg: #fdf0ee;
-  --color-info-bg: #f0f9fa;
-  --color-selected: #fef8f2;            /* the open chat in the list */
-  --color-unread: #c7511f;              /* unread counts and the new-message pop-up */
+  --color-warning-bg: #fff6e0;
+  --color-danger: #b42318;
+  --color-danger-bg: #fdeeec;
+  --color-info-bg: #eef7f9;
+  --color-selected: #fff7e3;            /* the open chat in the list */
+  --color-unread: #e8590c;              /* unread counts and the new-message pop-up */
   --color-unread-text: #ffffff;
 
   /* ---- chat ---- */
-  --color-bubble-mine: #232f3e;
+  --color-bubble-mine: #163a33;
   --color-bubble-mine-text: #ffffff;
-  --color-bubble-mine-meta: #c3c8cf;
+  --color-bubble-mine-meta: #b9cbc4;
   --color-bubble-theirs: #ffffff;
 
   /* ---- price meter, from a bargain to too dear ---- */
-  --color-meter-low: #067d62;
-  --color-meter-mid: #f0c14b;
-  --color-meter-high: #cc0c39;
+  --color-meter-low: #0a7d4f;
+  --color-meter-mid: #ffc53d;
+  --color-meter-high: #c81e4a;
 
   /* ---- avatars: one is picked per name ---- */
   --avatar-1: #3b6fd8;
@@ -82,7 +89,7 @@
   --avatar-text: #ffffff;
 
   /* ---- type ---- */
-  --font-body: 'Amazon Ember', Arial, 'Helvetica Neue', Helvetica, sans-serif;
+  --font-body: 'Segoe UI', Roboto, Arial, 'Helvetica Neue', Helvetica, sans-serif;
   --font-size: 14px;
 
   /* ---- shapes ---- */

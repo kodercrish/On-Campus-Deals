@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { ErrorMessage } from '../../shared/components/ErrorMessage';
 import { Icon } from '../../shared/components/Icon';
+import { Logo } from '../../shared/components/Logo';
 import { Spinner } from '../../shared/components/Spinner';
 import { useAuth } from './AuthProvider';
 import { fetchProviderInfo } from './authApi';
@@ -38,8 +39,8 @@ export function LoginPage() {
 
   return (
     <div className="login-page">
-      <Link to="/login" className="login-logo">
-        oncampus<span className="brand-accent">.deals</span>
+      <Link to="/login" className="login-logo" aria-label="OnCampus Deals">
+        <Logo size={34} />
       </Link>
 
       <main className="login-box">
