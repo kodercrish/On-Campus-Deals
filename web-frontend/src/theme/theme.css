@@ -5,8 +5,8 @@
  *
  * "Evergreen": the same logic as a big online shop's palette, in other colours.
  *  - a very dark frame (header, category bar) that the products stand out against;
- *  - one warm colour (marigold) for everything you act on: search, the main button, the logo;
- *  - a second, hotter warm colour (coral) for the second action;
+ *  - one bright colour (fresh lime) for everything you act on: search, the main button, the logo;
+ *  - a second, warm colour (coral) for the second action;
  *  - cool links, a light neutral page, white cards, and red kept only for deals.
  */
 :root {
@@ -21,7 +21,7 @@
   --color-border-strong: #86928c;
   --color-link: #0b6b86;
   --color-link-hover: #c2410c;
-  --color-focus: #e08a00;
+  --color-focus: #5e9c12;
   --color-overlay: rgb(12 36 32 / 55%);
 
   /* ---- header ---- */
@@ -31,19 +31,19 @@
   --color-header-text: #ffffff;
   --color-header-text-muted: #b9cbc4;
   --color-header-hover: #ffffff;        /* outline around a header item on hover */
-  --color-search-button: #ffc53d;
-  --color-search-button-hover: #f5b014;
+  --color-search-button: #b9e769;
+  --color-search-button-hover: #a5d84f;
   --color-search-select: #e3ebe7;
-  --color-logo-accent: #ffb627;
+  --color-logo-accent: #b9e769;
   --color-logo-ink: #0c2420;            /* the hole and cap cut out of the logo's tag */
   --color-hero-top: #163a33;
   --color-hero-bottom: #2a5a50;
   --color-hero-text: #ffffff;
 
   /* ---- buttons ---- */
-  --color-button-primary: #ffcf4a;
-  --color-button-primary-hover: #f7c13b;
-  --color-button-primary-border: #f3bd24;
+  --color-button-primary: #c4ec7d;
+  --color-button-primary-hover: #b2e060;
+  --color-button-primary-border: #a6d64f;
   --color-button-secondary: #ff8a5c;
   --color-button-secondary-hover: #f97a48;
   --color-button-secondary-border: #f57340;
@@ -62,7 +62,7 @@
   --color-danger: #b42318;
   --color-danger-bg: #fdeeec;
   --color-info-bg: #eef7f9;
-  --color-selected: #fff7e3;            /* the open chat in the list */
+  --color-selected: #f3fae6;            /* the open chat in the list */
   --color-unread: #e8590c;              /* unread counts and the new-message pop-up */
   --color-unread-text: #ffffff;
 
@@ -74,7 +74,7 @@
 
   /* ---- price meter, from a bargain to too dear ---- */
   --color-meter-low: #0a7d4f;
-  --color-meter-mid: #ffc53d;
+  --color-meter-mid: #c4ec7d;
   --color-meter-high: #c81e4a;
 
   /* ---- avatars: one is picked per name ---- */
