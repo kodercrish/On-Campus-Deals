@@ -1,0 +1,159 @@
+# Vault in the cluster, with the Agent Injector that hands secrets to the pods.
+- name: HashiCorp chart repository is known
+  kubernetes.core.helm_repository:
+    name: hashicorp
+    repo_url: https://helm.releases.hashicorp.com
+
+- name: Vault is installed
+  kubernetes.core.helm:
+    name: vault
+    chart_ref: hashicorp/vault
+    chart_version: "{{ vault_chart_version }}"
+    release_namespace: "{{ vault_namespace }}"
+    update_repo_cache: true
+    wait: true
+    values:
+      server:
+        dev:
+          enabled: true
+          devRootToken: "{{ vault_root_token }}"
+        resources:
+          requests: { cpu: 50m, memory: 128Mi }
+          limits: { memory: 256Mi }
+      injector:
+        enabled: true
+        resources:
+          requests: { cpu: 20m, memory: 64Mi }
+          limits: { memory: 128Mi }
+
+- name: Vault is ready
+  kubernetes.core.k8s_info:
+    kind: Pod
+    namespace: "{{ vault_namespace }}"
+    name: "{{ vault_pod }}"
+    wait: true
+    wait_condition: { type: Ready, status: "True" }
+    wait_timeout: 300
+
+# ---- the secrets: generated once, then kept ----
+
+- name: Look for the saved secrets
+  ansible.builtin.stat:
+    path: "{{ secrets_file }}"
+  register: saved
+
+- name: Generate the secrets the first time
+  when: not saved.stat.exists
+  block:
+    - name: Make an RSA key for signing the session tokens (PKCS#8 PEM)
+      ansible.builtin.command: openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048
+      register: jwt_key
+      changed_when: false
+      no_log: true
+
+    - name: Save the generated secrets (only on this machine, never in git)
+      ansible.builtin.copy:
+        dest: "{{ secrets_file }}"
+        mode: "0600"
+        content: "{{ generated | to_nice_yaml }}"
+      vars:
+        generated:
+          postgres_password: "{{ lookup('ansible.builtin.password', '/dev/null', length=24, chars=['ascii_letters', 'digits']) }}"
+          auth_db_password: "{{ lookup('ansible.builtin.password', '/dev/null', length=24, chars=['ascii_letters', 'digits']) }}"
+          marketplace_db_password: "{{ lookup('ansible.builtin.password', '/dev/null', length=24, chars=['ascii_letters', 'digits']) }}"
+          chat_db_password: "{{ lookup('ansible.builtin.password', '/dev/null', length=24, chars=['ascii_letters', 'digits']) }}"
+          objectstore_access_key: "{{ lookup('ansible.builtin.password', '/dev/null', length=20, chars=['ascii_letters', 'digits']) }}"
+          objectstore_secret_key: "{{ lookup('ansible.builtin.password', '/dev/null', length=40, chars=['ascii_letters', 'digits']) }}"
+          login_state_secret: "{{ lookup('ansible.builtin.password', '/dev/null', length=40, chars=['ascii_letters', 'digits']) }}"
+          jwt_private_key: "{{ jwt_key.stdout }}"
+      no_log: true
+
+- name: Read the secrets
+  ansible.builtin.slurp:
+    src: "{{ secrets_file }}"
+  register: secrets_raw
+  no_log: true
+
+- name: Use them
+  ansible.builtin.set_fact:
+    s: "{{ secrets_raw.content | b64decode | from_yaml }}"
+  no_log: true
+
+# ---- Vault configuration (all through the vault CLI inside the Vault pod) ----
+
+- name: Find which auth methods are on
+  ansible.builtin.command: >
+    kubectl exec -n {{ vault_namespace }} {{ vault_pod }} --
+    env VAULT_TOKEN={{ vault_root_token }} vault auth list -format=json
+  register: auth_list
+  changed_when: false
+
+- name: Pods can sign in to Vault with their Kubernetes service account
+  ansible.builtin.command: >
+    kubectl exec -n {{ vault_namespace }} {{ vault_pod }} --
+    env VAULT_TOKEN={{ vault_root_token }} vault auth enable kubernetes
+  when: "'kubernetes/' not in (auth_list.stdout | from_json)"
+
+- name: Vault checks those sign-ins with this cluster
+  ansible.builtin.command: >
+    kubectl exec -n {{ vault_namespace }} {{ vault_pod }} --
+    env VAULT_TOKEN={{ vault_root_token }} vault write auth/kubernetes/config
+    kubernetes_host=https://kubernetes.default.svc
+  changed_when: false
+
+- name: Each app may read its own secrets and nothing else
+  ansible.builtin.command:
+    cmd: >
+      kubectl exec -i -n {{ vault_namespace }} {{ vault_pod }} --
+      env VAULT_TOKEN={{ vault_root_token }} vault policy write {{ item }} -
+    stdin: |
+      path "secret/data/oncampus/{{ item }}" {
+        capabilities = ["read"]
+      }
+  loop: "{{ vault_apps }}"
+  changed_when: false
+
+- name: Each app's service account gets its policy
+  ansible.builtin.command: >
+    kubectl exec -n {{ vault_namespace }} {{ vault_pod }} --
+    env VAULT_TOKEN={{ vault_root_token }} vault write auth/kubernetes/role/{{ item }}
+    bound_service_account_names={{ item }}
+    bound_service_account_namespaces={{ app_namespace }}
+    policies={{ item }} ttl=1h
+  loop: "{{ vault_apps }}"
+  changed_when: false
+
+- name: The secrets are in Vault
+  ansible.builtin.command:
+    cmd: >
+      kubectl exec -i -n {{ vault_namespace }} {{ vault_pod }} --
+      env VAULT_TOKEN={{ vault_root_token }} vault kv put secret/oncampus/{{ item.app }} -
+    stdin: "{{ item.data | to_json }}"
+  loop:
+    - app: postgres
+      data:
+        POSTGRES_PASSWORD: "{{ s.postgres_password }}"
+        AUTH_DB_PASSWORD: "{{ s.auth_db_password }}"
+        MARKETPLACE_DB_PASSWORD: "{{ s.marketplace_db_password }}"
+        CHAT_DB_PASSWORD: "{{ s.chat_db_password }}"
+    - app: auth
+      data:
+        DB_PASSWORD: "{{ s.auth_db_password }}"
+        JWT_PRIVATE_KEY: "{{ s.jwt_private_key }}"
+        LOGIN_STATE_SECRET: "{{ s.login_state_secret }}"
+    - app: marketplace
+      data:
+        DB_PASSWORD: "{{ s.marketplace_db_password }}"
+        MINIO_ACCESS_KEY: "{{ s.objectstore_access_key }}"
+        MINIO_SECRET_KEY: "{{ s.objectstore_secret_key }}"
+    - app: chat
+      data:
+        DB_PASSWORD: "{{ s.chat_db_password }}"
+    - app: objectstore
+      data:
+        RUSTFS_ACCESS_KEY: "{{ s.objectstore_access_key }}"
+        RUSTFS_SECRET_KEY: "{{ s.objectstore_secret_key }}"
+  loop_control:
+    label: "{{ item.app }}"
+  no_log: true
+  changed_when: false

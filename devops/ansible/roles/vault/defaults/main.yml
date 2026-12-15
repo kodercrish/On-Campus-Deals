@@ -1,0 +1,11 @@
+vault_chart_version: 0.35.0
+vault_root_token: root            # dev mode only: Vault starts unsealed with this token
+vault_pod: vault-0
+
+# Who may read what: each app (by its Kubernetes service account) reads only its own secrets.
+vault_apps:
+  - postgres
+  - auth
+  - marketplace
+  - chat
+  - objectstore
