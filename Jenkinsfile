@@ -1,7 +1,10 @@
-// Minimal CI for the walking skeleton.
-// Every push: test and build a Docker image for each backend app.
-// Assumes the Jenkins agent has JDK 21, Maven and Docker installed.
-// Later: only build the folders that changed, push images, deploy to Kubernetes.
+// OnCampus Deals CI/CD. Runs on every push to main (GitHub webhook):
+// test every service, build the six images, push them to Docker Hub tagged with the commit,
+// then Ansible deploys that tag to Kubernetes (Vault, logging and the app with Helm) and smoke-tests it.
+// The tools (JDK, Maven, Node, Python, Docker CLI, kubectl, Helm, Ansible) are in the Jenkins image: devops/jenkins.
+
+def javaServices = ['api-gateway', 'auth-service', 'marketplace-service', 'chat-service']
+def allServices = javaServices + ['ml-service', 'web-frontend']
 
 pipeline {
     agent any
@@ -9,26 +12,80 @@ pipeline {
     options {
         timestamps()
         disableConcurrentBuilds()
+        buildDiscarder(logRotator(numToKeepStr: '20'))
+        timeout(time: 60, unit: 'MINUTES')
     }
 
     environment {
-        TAG = "${env.BUILD_NUMBER}"
+        REGISTRY = 'docker.io/mysticmoose'
+        // The tests that start containers (Testcontainers) reach them through the host.
+        TESTCONTAINERS_HOST_OVERRIDE = 'host.docker.internal'
     }
 
     stages {
-        stage('Backend apps') {
-            parallel {
-                stage('api-gateway') {
-                    steps { dir('api-gateway') { buildApp('api-gateway') } }
+        stage('Prepare') {
+            steps {
+                script {
+                    env.TAG = sh(returnStdout: true, script: 'git rev-parse --short=8 HEAD').trim()
+                    currentBuild.description = "image tag ${env.TAG}"
                 }
-                stage('auth-service') {
-                    steps { dir('auth-service') { buildApp('auth-service') } }
+            }
+        }
+
+        stage('Test') {
+            steps {
+                script {
+                    def tests = [:]
+                    javaServices.each { svc ->
+                        tests[svc] = { dir(svc) { sh 'mvn -B -q verify' } }
+                    }
+                    tests['web-frontend'] = {
+                        dir('web-frontend') { sh 'npm ci --no-audit --no-fund && npm run lint && npm test && npm run build' }
+                    }
+                    tests['ml-service'] = {
+                        dir('ml-service') {
+                            sh 'python3 -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt && .venv/bin/python -m pytest -q'
+                        }
+                    }
+                    parallel tests
                 }
-                stage('marketplace-service') {
-                    steps { dir('marketplace-service') { buildApp('marketplace-service') } }
+            }
+        }
+
+        stage('Build images') {
+            steps {
+                script {
+                    def builds = [:]
+                    allServices.each { svc ->
+                        builds[svc] = {
+                            sh "docker build -q --build-arg APP_VERSION=${env.TAG} -t ${env.REGISTRY}/oncampus-${svc}:${env.TAG} ${svc}"
+                        }
+                    }
+                    parallel builds
                 }
-                stage('chat-service') {
-                    steps { dir('chat-service') { buildApp('chat-service') } }
+            }
+        }
+
+        stage('Push images') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'dockerhub', usernameVariable: 'HUB_USER', passwordVariable: 'HUB_TOKEN')]) {
+                    sh 'echo "$HUB_TOKEN" | docker login -u "$HUB_USER" --password-stdin'
+                }
+                script {
+                    allServices.each { svc ->
+                        def image = "${env.REGISTRY}/oncampus-${svc}"
+                        sh "docker push -q ${image}:${env.TAG}"
+                        sh "docker tag ${image}:${env.TAG} ${image}:latest && docker push -q ${image}:latest"
+                    }
+                }
+            }
+        }
+
+        stage('Deploy') {
+            steps {
+                dir('devops/ansible') {
+                    // site.yml is idempotent: it makes sure Vault and logging are there, then rolls out this tag.
+                    sh "ansible-playbook site.yml -e image_tag=${env.TAG}"
                 }
             }
         }
@@ -37,12 +94,10 @@ pipeline {
     post {
         always {
             junit allowEmptyResults: true, testResults: '**/target/surefire-reports/*.xml'
+            sh 'docker logout || true'
+        }
+        success {
+            echo "Deployed ${env.TAG}: http://oncampus.127.0.0.1.nip.io (with minikube tunnel running)"
         }
     }
-}
-
-// Test with Maven, then build the image (the Dockerfile compiles again inside the image).
-def buildApp(String name) {
-    sh 'mvn -B verify'
-    sh "docker build -t oncampus-deals/${name}:${TAG} ."
 }
