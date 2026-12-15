@@ -151,6 +151,8 @@ export interface ChatView {
   lastMessagePreview: string | null;
   lastMessageAt: string | null;
   canSend: boolean;
+  /** Messages from the other person not seen yet. */
+  unreadCount: number;
 }
 
 export interface MessageView {

@@ -47,6 +47,8 @@ async function typeAndSend(text: string) {
 describe('ChatPage', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.mocked(chatsApi.markChatRead).mockResolvedValue();
+    vi.mocked(chatsApi.fetchUnreadCount).mockResolvedValue(0);
     socket.send.mockReturnValue(true);
     socket.subscribe.mockReturnValue(() => {});
     vi.mocked(authApi.fetchMe).mockResolvedValue(asha);
@@ -238,5 +240,13 @@ describe('ChatPage', () => {
     renderChat();
 
     expect((await screen.findAllByRole('separator')).length).toBeGreaterThan(0);
+  });
+
+  it('marks the chat as read when it is opened', async () => {
+    renderChat();
+
+    await screen.findByText('Is it available?');
+
+    await vi.waitFor(() => expect(chatsApi.markChatRead).toHaveBeenCalledWith('chat-1'));
   });
 });

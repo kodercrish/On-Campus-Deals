@@ -20,6 +20,8 @@ const page = (items = [chatView()], overrides = {}) => ({
 describe('MyChatsPage', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.mocked(chatsApi.markChatRead).mockResolvedValue();
+    vi.mocked(chatsApi.fetchUnreadCount).mockResolvedValue(0);
     vi.mocked(chatsApi.fetchChats).mockResolvedValue(page());
   });
 
@@ -76,5 +78,18 @@ describe('MyChatsPage', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Next' }));
 
     expect(chatsApi.fetchChats).toHaveBeenLastCalledWith(1);
+  });
+
+  it('shows how many messages are unread and makes those chats stand out', async () => {
+    vi.mocked(chatsApi.fetchChats).mockResolvedValue(
+      page([chatView({ id: 'chat-1', unreadCount: 3 }), chatView({ id: 'chat-2', unreadCount: 0 })]),
+    );
+
+    renderWithProviders(<MyChatsPage />, { route: '/chats' });
+
+    expect(await screen.findByLabelText('3 unread')).toHaveTextContent('3');
+    const links = screen.getAllByRole('link');
+    expect(links[0]).toHaveClass('unread');
+    expect(links[1]).not.toHaveClass('unread');
   });
 });

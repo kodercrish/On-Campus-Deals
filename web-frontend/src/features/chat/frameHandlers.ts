@@ -36,10 +36,14 @@ function onMessage(frame: FrameOf<'MESSAGE'>, queryClient: QueryClient): void {
       return list;
     }
     listed = true;
+    const chat = list.items[index];
+    const fromThem = message.senderId === chat.otherUser.userId;
     const updated: ChatView = {
-      ...list.items[index],
+      ...chat,
       lastMessagePreview: message.text.slice(0, PREVIEW_LENGTH),
       lastMessageAt: message.createdAt,
+      // The open chat marks itself read right after, which sets this back to 0.
+      unreadCount: fromThem ? chat.unreadCount + 1 : chat.unreadCount,
     };
     // On the first page the chat with the newest message goes to the top.
     const items =
@@ -52,6 +56,7 @@ function onMessage(frame: FrameOf<'MESSAGE'>, queryClient: QueryClient): void {
     // A chat we have not seen yet (someone just wrote to us): ask the server for the list.
     void queryClient.invalidateQueries({ queryKey: ['chats'] });
   }
+  void queryClient.invalidateQueries({ queryKey: ['unread'] });
 }
 
 /** The server refused a message. Mark it as failed on screen, and refresh if the chat just closed. */

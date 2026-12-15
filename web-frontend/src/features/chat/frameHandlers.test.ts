@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChatMessage, ChatView, Page, ServerFrame } from '../../shared/types';
-import { chatView, message } from '../../test/fixtures';
+import { asha, ben, chatView, message } from '../../test/fixtures';
 import { handleFrame } from './frameHandlers';
 import { messagesKey, type MessageCache } from './messageCache';
 
@@ -34,6 +34,15 @@ describe('frameHandlers', () => {
       const cache = client.getQueryData<MessageCache>(messagesKey('chat-1'))!;
       expect(cache.pages[0].map((m) => m.id)).toEqual(['m-new', 'm1']);
       expect(cache.pages[0][0].state).toBe('sent');
+    });
+
+    it('counts a message from the other person as unread, but not my own', () => {
+      client.setQueryData(['chats', 0], chatList([chatView({ id: 'chat-1', unreadCount: 1 })]));
+
+      handleFrame(incoming({ message: message({ id: 'theirs', senderId: ben.userId, text: 'hi' }) }), client);
+      handleFrame(incoming({ message: message({ id: 'mine', senderId: asha.userId, text: 'ok' }) }), client);
+
+      expect(client.getQueryData<Page<ChatView>>(['chats', 0])!.items[0].unreadCount).toBe(2);
     });
 
     it('leaves a chat that is not loaded alone', () => {

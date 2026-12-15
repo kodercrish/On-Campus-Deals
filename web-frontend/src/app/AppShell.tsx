@@ -1,5 +1,6 @@
 import { Outlet, useLocation } from 'react-router-dom';
 import { ChatSocketProvider } from '../features/chat/ChatSocketProvider';
+import { NewMessageToasts } from '../features/chat/NewMessageToasts';
 import { ErrorBoundary } from '../shared/components/ErrorBoundary';
 import { NavBar } from './NavBar';
 
@@ -12,6 +13,7 @@ export function AppShell() {
   return (
     <ChatSocketProvider>
       <NavBar />
+      <NewMessageToasts />
       <main className="content">
         {/* The key resets the boundary, so leaving a crashed page works. */}
         <ErrorBoundary key={location.pathname}>

@@ -21,6 +21,16 @@ export function fetchMessages(chatId: string, before: string | undefined, limit:
   return http.get<MessageView[]>(`/api/chats/${chatId}/messages?${params}`);
 }
 
+/** Everything in the chat counts as read (it is open on screen). */
+export function markChatRead(chatId: string): Promise<void> {
+  return http.post<void>(`/api/chats/${chatId}/read`);
+}
+
+/** Unread messages across all chats, for the badge in the header. */
+export async function fetchUnreadCount(): Promise<number> {
+  return (await http.get<{ count: number }>('/api/chats/unread')).count;
+}
+
 /** Sending without the socket: used when it is not connected. */
 export function sendMessageOverRest(chatId: string, text: string): Promise<MessageView> {
   return http.post<MessageView>(`/api/chats/${chatId}/messages`, { text });

@@ -33,7 +33,7 @@ export function MyChatsPage() {
               <ul className="chat-list">
                 {chats.data.items.map((chat) => (
                   <li key={chat.id}>
-                    <NavLink to={`/chats/${chat.id}`}>
+                    <NavLink to={`/chats/${chat.id}`} className={({ isActive }) => (isActive ? 'active' : chat.unreadCount > 0 ? 'unread' : '')}>
                       <span className="chat-list-thumb">
                         <Avatar name={chat.otherUser.name} />
                         {chat.listing.thumbnailUrl && <img src={chat.listing.thumbnailUrl} alt="" loading="lazy" />}
@@ -47,7 +47,14 @@ export function MyChatsPage() {
                           {chat.listing.title}
                           {!chat.canSend && <span className="badge badge-sold">Closed</span>}
                         </span>
-                        <span className="chat-preview">{chat.lastMessagePreview ?? 'No messages yet'}</span>
+                        <span className="chat-list-bottom">
+                          <span className="chat-preview">{chat.lastMessagePreview ?? 'No messages yet'}</span>
+                          {chat.unreadCount > 0 && (
+                            <span className="unread-count" aria-label={`${chat.unreadCount} unread`}>
+                              {chat.unreadCount}
+                            </span>
+                          )}
+                        </span>
                       </span>
                     </NavLink>
                   </li>

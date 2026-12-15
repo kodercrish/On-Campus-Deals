@@ -35,6 +35,8 @@ function renderApp(route: string) {
 describe('AppRoutes', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.mocked(chatsApi.markChatRead).mockResolvedValue();
+    vi.mocked(chatsApi.fetchUnreadCount).mockResolvedValue(0);
     vi.mocked(authApi.fetchMe).mockResolvedValue(asha);
     vi.mocked(authApi.fetchProviderInfo).mockResolvedValue({ provider: 'microsoft', buttonLabel: 'Sign in with Microsoft' });
     vi.mocked(browseApi.searchListings).mockResolvedValue({ items: [], page: 0, size: 20, totalItems: 0, totalPages: 0 });

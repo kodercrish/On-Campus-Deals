@@ -8,7 +8,7 @@ import { useCurrentUser } from '../auth/AuthProvider';
 import { MessageComposer } from './MessageComposer';
 import { MessageList } from './MessageList';
 import { QuickReplies } from './QuickReplies';
-import { useChat, useChatMessages, useSendMessage } from './hooks';
+import { useChat, useChatMessages, useMarkChatRead, useSendMessage } from './hooks';
 import { inReadingOrder } from './messageCache';
 
 const STARTERS = ['Is this still available?', "What's the lowest you can do?", 'Can we meet near the main gate?', 'Can you send more photos?'];
@@ -21,6 +21,8 @@ export function ChatPage() {
   const chat = useChat(chatId);
   const messages = useChatMessages(chatId);
   const { send, retry } = useSendMessage(chatId);
+  const newestId = messages.data?.pages[0]?.[0]?.id;
+  useMarkChatRead(chat.isSuccess ? chatId : '', newestId);
 
   if (chat.isPending) return <Spinner />;
   if (chat.isError) return <ErrorMessage error={chat.error} onRetry={() => void chat.refetch()} />;

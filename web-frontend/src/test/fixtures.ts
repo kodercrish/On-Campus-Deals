@@ -46,6 +46,7 @@ export function chatView(overrides: Partial<ChatView> = {}): ChatView {
     lastMessagePreview: 'Is it available?',
     lastMessageAt: '2026-01-01T10:05:00Z',
     canSend: true,
+    unreadCount: 0,
     ...overrides,
   };
 }

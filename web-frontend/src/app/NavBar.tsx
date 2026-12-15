@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '../shared/components/Button';
 import { Icon } from '../shared/components/Icon';
@@ -5,6 +6,7 @@ import { CATEGORIES } from '../shared/constants';
 import type { Category } from '../shared/types';
 import { useAuth } from '../features/auth/AuthProvider';
 import { SearchBar } from '../features/browse/SearchBar';
+import { useUnreadCount } from '../features/chat/hooks';
 
 export function NavBar() {
   const auth = useAuth();
@@ -13,6 +15,12 @@ export function NavBar() {
   const onHome = useLocation().pathname === '/';
   const category = (onHome ? params.get('category') ?? '' : '') as Category | '';
   const name = auth.status === 'in' ? auth.user.name.split(' ')[0] : '';
+  const unread = useUnreadCount().data ?? 0;
+
+  // "(2) OnCampus Deals" in the browser tab while there are unread messages.
+  useEffect(() => {
+    document.title = unread > 0 ? `(${unread}) OnCampus Deals` : 'OnCampus Deals';
+  }, [unread]);
 
   // Searching from any page lands on the results.
   function search(q: string, scope: Category | '') {
@@ -54,7 +62,14 @@ export function NavBar() {
           </NavLink>
           <NavLink to="/chats" className="header-item">
             <small>Messages</small>
-            <strong>My chats</strong>
+            <strong>
+              My chats
+              {unread > 0 && (
+                <span className="chat-count" aria-label={`${unread} unread`}>
+                  {unread > 99 ? '99+' : unread}
+                </span>
+              )}
+            </strong>
           </NavLink>
           <NavLink to="/sell" className="header-item sell-link">
             <Icon name="plus" size={18} />

@@ -1,15 +1,42 @@
 import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback } from 'react';
-import type { ChatMessage } from '../../shared/types';
+import { useCallback, useEffect } from 'react';
+import type { ChatMessage, ChatView, Page } from '../../shared/types';
 import { useCurrentUser } from '../auth/AuthProvider';
 import { useChatSocket } from './ChatSocketProvider';
-import { fetchChat, fetchChats, fetchMessages, sendMessageOverRest } from './chatsApi';
+import { fetchChat, fetchChats, fetchMessages, fetchUnreadCount, markChatRead, sendMessageOverRest } from './chatsApi';
 import { addMessage, addPending, markFailed, messagesKey, removeByClientId, type MessageCache } from './messageCache';
 
 const HISTORY_PAGE_SIZE = 30;
 
 export function useMyChats(page: number) {
   return useQuery({ queryKey: ['chats', page], queryFn: () => fetchChats(page), placeholderData: keepPreviousData });
+}
+
+export const UNREAD_KEY = ['unread'];
+
+/** The number on the "My chats" badge. Kept fresh by the socket (see frameHandlers). */
+export function useUnreadCount() {
+  return useQuery({ queryKey: UNREAD_KEY, queryFn: fetchUnreadCount, staleTime: 30_000 });
+}
+
+/**
+ * While a chat is on screen, everything in it is read: mark it when it opens and whenever a new
+ * message shows up, then clear its count in the list and refresh the badge.
+ */
+export function useMarkChatRead(chatId: string, newestMessageId: string | undefined) {
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (!chatId) return;
+    markChatRead(chatId).then(
+      () => {
+        queryClient.setQueriesData<Page<ChatView>>({ queryKey: ['chats'] }, (list) =>
+          list ? { ...list, items: list.items.map((chat) => (chat.id === chatId ? { ...chat, unreadCount: 0 } : chat)) } : list,
+        );
+        void queryClient.invalidateQueries({ queryKey: UNREAD_KEY });
+      },
+      () => {},   // not being able to mark it read is no reason to bother anyone
+    );
+  }, [chatId, newestMessageId, queryClient]);
 }
 
 /** The chat's header: the listing, the other person, and whether new messages are allowed. */

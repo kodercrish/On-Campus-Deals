@@ -37,6 +37,8 @@ function renderDetails(signedInAs = asha) {
 describe('ListingDetailsPage', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.mocked(chatsApi.markChatRead).mockResolvedValue();
+    vi.mocked(chatsApi.fetchUnreadCount).mockResolvedValue(0);
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     vi.mocked(browseApi.fetchListing).mockResolvedValue(listingDetails());
     vi.mocked(browseApi.fetchInsights).mockResolvedValue({ deal: null, similar: [] });
