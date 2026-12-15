@@ -49,3 +49,20 @@
   retries: 12
   delay: 10
   until: data_view.status == 200
+
+# The "OnCampus Deals overview" dashboard and its panels (files/kibana-dashboard.ndjson), replaced on every run.
+- name: Kibana has the overview dashboard
+  ansible.builtin.uri:
+    url: "http://{{ ingress_address }}/api/saved_objects/_import?overwrite=true"
+    method: POST
+    headers:
+      Host: "{{ kibana_host }}"
+      kbn-xsrf: "true"
+    body_format: form-multipart
+    body:
+      file:
+        filename: "{{ role_path }}/files/kibana-dashboard.ndjson"
+        mime_type: application/ndjson
+    status_code: [200]
+  register: dashboard
+  failed_when: dashboard.status != 200 or not dashboard.json.success
