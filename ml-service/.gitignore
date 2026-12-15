@@ -6,3 +6,9 @@ __pycache__/
 models/
 mlflow/
 mlruns/
+
+# filled by the pipeline, see release/README.md
+release/*
+!release/README.md
+# drift reports
+drift/
