@@ -1,0 +1,51 @@
+# ELK: Filebeat (on every node) -> Logstash -> Elasticsearch -> Kibana.
+- name: Elasticsearch, Logstash, Kibana and Filebeat are in place
+  kubernetes.core.k8s:
+    namespace: "{{ logging_namespace }}"
+    state: present
+    apply: true
+    definition: "{{ lookup('ansible.builtin.template', item) | from_yaml_all | list }}"
+  loop:
+    - elasticsearch.yml.j2
+    - logstash.yml.j2
+    - kibana.yml.j2
+    - filebeat.yml.j2
+
+- name: Elasticsearch is ready
+  kubernetes.core.k8s_info:
+    kind: Pod
+    namespace: "{{ logging_namespace }}"
+    label_selectors: [app=elasticsearch]
+    wait: true
+    wait_condition: { type: Ready, status: "True" }
+    wait_timeout: 600
+
+- name: Kibana is ready
+  kubernetes.core.k8s_info:
+    kind: Pod
+    namespace: "{{ logging_namespace }}"
+    label_selectors: [app=kibana]
+    wait: true
+    wait_condition: { type: Ready, status: "True" }
+    wait_timeout: 600
+
+- name: Kibana has a data view for the app logs
+  ansible.builtin.uri:
+    url: "http://{{ ingress_address }}/api/data_views/data_view"
+    method: POST
+    headers:
+      Host: "{{ kibana_host }}"
+      kbn-xsrf: "true"
+    body_format: json
+    body:
+      override: true
+      data_view:
+        id: oncampus-logs
+        name: OnCampus Deals logs
+        title: "oncampus-logs-*"
+        timeFieldName: "@timestamp"
+    status_code: [200]
+  register: data_view
+  retries: 12
+  delay: 10
+  until: data_view.status == 200

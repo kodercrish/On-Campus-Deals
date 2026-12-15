@@ -1,0 +1,69 @@
+# Logstash: receives from Filebeat, turns JSON log lines (like the ML service's prediction log)
+# into fields, keeps only the app's own namespace, and writes one index per day.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: logstash-pipeline
+data:
+  logstash.conf: |
+    input {
+      beats { port => 5044 }
+    }
+    filter {
+      if [kubernetes][namespace] != "{{ app_namespace }}" {
+        drop { }
+      }
+      if [message] =~ /^\s*\{/ {
+        json { source => "message" target => "log" skip_on_invalid_json => true }
+      }
+      mutate {
+        add_field => {
+          "service" => "%{[kubernetes][labels][app]}"
+          "pod" => "%{[kubernetes][pod][name]}"
+        }
+      }
+    }
+    output {
+      elasticsearch {
+        hosts => ["http://elasticsearch:9200"]
+        index => "oncampus-logs-%{+YYYY.MM.dd}"
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: logstash
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: logstash }
+  template:
+    metadata:
+      labels: { app: logstash }
+    spec:
+      containers:
+        - name: logstash
+          image: docker.elastic.co/logstash/logstash:{{ elastic_version }}
+          env:
+            - { name: LS_JAVA_OPTS, value: "-Xms{{ logstash_heap }} -Xmx{{ logstash_heap }}" }
+            - { name: XPACK_MONITORING_ENABLED, value: "false" }
+          ports:
+            - { name: beats, containerPort: 5044 }
+          resources:
+            requests: { cpu: 100m, memory: 512Mi }
+            limits: { memory: 1Gi }
+          volumeMounts:
+            - { name: pipeline, mountPath: /usr/share/logstash/pipeline }
+      volumes:
+        - name: pipeline
+          configMap: { name: logstash-pipeline }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: logstash
+spec:
+  selector: { app: logstash }
+  ports:
+    - { name: beats, port: 5044 }

@@ -1,0 +1,4 @@
+elastic_version: 8.15.3
+elasticsearch_heap: 768m
+elasticsearch_storage: 5Gi
+logstash_heap: 384m
