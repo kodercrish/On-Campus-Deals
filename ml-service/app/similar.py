@@ -22,7 +22,7 @@ def rank_similar(target: dict, candidates: list[dict], limit: int) -> list[tuple
 
     ranked = []
     for candidate, score in zip(candidates, scores):
-        if candidate["category"] == target["category"]:
+        if target.get("category") and candidate["category"] == target["category"]:
             score = score + SAME_CATEGORY_BONUS
         if score >= MIN_SCORE:
             ranked.append((candidate["id"], round(float(min(score, 1.0)), 4)))

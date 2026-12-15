@@ -77,13 +77,17 @@ class DealsResponse(BaseModel):
 
 
 class SimilarTarget(BaseModel):
+    """A listing, or just what someone searched for: then there is no description and maybe no category."""
+    title: str = Field(min_length=1, max_length=120)
+    description: str = Field(default="", max_length=4000)
+    category: Category | None = None
+
+
+class SimilarCandidate(BaseModel):
+    id: str = Field(min_length=1, max_length=64)
     title: str = Field(min_length=1, max_length=120)
     description: str = Field(default="", max_length=4000)
     category: Category
-
-
-class SimilarCandidate(SimilarTarget):
-    id: str = Field(min_length=1, max_length=64)
 
 
 class SimilarRequest(BaseModel):

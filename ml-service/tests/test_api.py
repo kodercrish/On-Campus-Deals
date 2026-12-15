@@ -142,3 +142,14 @@ def test_similar_with_no_candidates_is_empty(client):
     target = {"title": "Hero Sprint cycle", "category": "CYCLES"}
 
     assert client.post("/similar", json={"target": target, "candidates": []}).json() == {"matches": []}
+
+
+def test_similar_also_works_for_a_search_with_no_category(client):
+    candidates = [{"id": "lock", "title": "Cycle lock", "description": "Cable lock with keys.", "category": "CYCLES"},
+                  {"id": "pump", "title": "Cycle pump", "description": "Works on all valves.", "category": "CYCLES"},
+                  {"id": "lamp", "title": "Desk lamp", "description": "Warm light.", "category": "ELECTRONICS"}]
+
+    body = client.post("/similar", json={"target": {"title": "hero cycle"}, "candidates": candidates}).json()
+
+    assert {m["id"] for m in body["matches"]} == {"lock", "pump"}
+
