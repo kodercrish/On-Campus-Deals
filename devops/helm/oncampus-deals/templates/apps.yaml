@@ -34,6 +34,8 @@ spec:
         {{- end }}
     spec:
       serviceAccountName: {{ $name }}
+      # No docker-link style variables (REDIS_PORT=tcp://...): they clash with the services' own settings.
+      enableServiceLinks: false
       containers:
         - name: {{ $name }}
           image: "{{ $.Values.image.registry }}/{{ $app.image }}:{{ $.Values.image.tag }}"
