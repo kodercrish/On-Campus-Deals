@@ -2,7 +2,7 @@
 
 A marketplace where students of one campus buy and sell items with each other. Students list items with photos and a video, browse and search other students' listings, and chat live with the seller.
 
-> **Status:** the app (v1 features) is built and tested locally. The deployment pipeline (Jenkins, Docker Hub, Ansible, Kubernetes, ELK) is not built yet. Design docs are in `docs/`.
+> **Status:** the app is built and tested, and every push to `main` goes through the pipeline: Jenkins tests the six services, pushes their images to Docker Hub and deploys them to Kubernetes with Ansible, Helm and Vault, with logs in ELK (see [devops/README.md](devops/README.md)). Design docs are in `docs/`.
 
 ## Architecture
 
@@ -21,7 +21,17 @@ The ML service does five jobs: it suggests a price and a category while someone 
 
 ## Run it locally
 
-**Quick way (Windows):** with Docker Desktop running, `scripts\start.cmd` starts everything in the background (add `-Seed` to load the sample data the first time), waits until it all answers, and tells you when to open http://localhost:8080. `scripts\stop.cmd` stops it again. Logs are in `logs/`.
+**On Kubernetes, as it is deployed (Windows):** with Docker Desktop running, `scripts\start.cmd` starts the minikube cluster with the app, Vault and logging, plus Jenkins and the webhook tunnel, and opens the way in from the browser. Add `-Seed` to load the sample data the first time. Then:
+
+| | |
+|---|---|
+| App | http://oncampus.127.0.0.1.nip.io |
+| Kibana (logs) | http://kibana.127.0.0.1.nip.io |
+| Jenkins | http://localhost:9090 (`admin`, password `JENKINS_ADMIN_PASSWORD` in `.env`) |
+
+`scripts\stop.cmd` stops it all and keeps the data. How a push becomes a deployment: [devops/README.md](devops/README.md).
+
+**For development, without Kubernetes:** `scripts\start-local.cmd` runs every service straight on this machine (Maven, uvicorn and the Vite dev server, with live reload) and tells you when to open http://localhost:8080. `scripts\stop-local.cmd` stops it. Logs are in `logs/`.
 
 **By hand**, step by step:
 
