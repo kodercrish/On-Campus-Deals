@@ -79,16 +79,20 @@ def make_price(rng: random.Random, new_price: int, condition: str) -> int:
     return round_price(price)
 
 
+CONTENT_TYPES = {".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}
+
+
 def photos_of(title: str) -> list[Path]:
-    return sorted(IMAGES.glob(f"{slug(title)}-*.jpg"))
+    return sorted(p for p in IMAGES.glob(f"{slug(title)}-*.*") if p.suffix in CONTENT_TYPES)
 
 
 def upload_photo(seller: Student, listing_id: str, path: Path) -> None:
     data = path.read_bytes()
+    content_type = CONTENT_TYPES[path.suffix]
     permit = seller.call("POST", f"/api/listings/{listing_id}/media",
-                         {"type": "IMAGE", "contentType": "image/jpeg", "sizeBytes": len(data)})
+                         {"type": "IMAGE", "contentType": content_type, "sizeBytes": len(data)})
     put = urllib.request.Request(permit["uploadUrl"], data=data, method=permit.get("method", "PUT"),
-                                 headers={"Content-Type": "image/jpeg"})
+                                 headers={"Content-Type": content_type})
     urllib.request.urlopen(put, timeout=60).read()
     seller.call("POST", f"/api/listings/{listing_id}/media/{permit['mediaId']}/confirm")
 
