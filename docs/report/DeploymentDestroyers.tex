@@ -645,12 +645,15 @@ pinned to 2.3.3 for this step.
 %--------------------------------------------------------------------
 \section{Running the Environment}
 
-\texttt{scripts\textbackslash start.cmd} brings up the whole environment on Windows: it starts the
-minikube cluster (creating it on the first run), writes the kubeconfig for Jenkins, starts Jenkins,
-the router and ngrok with Docker Compose, starts \code{minikube tunnel}, refills Vault, deploys
-everything with \code{site.yml} if the app is not deployed yet, and waits until the app and Kibana
-answer. From a stopped cluster this takes about 2.3 minutes. \texttt{scripts\textbackslash stop.cmd}
-stops everything and keeps the data.
+The \code{scripts/} folder has a start and a stop script, each in two forms (\code{start.cmd} and
+\code{start.sh}, \code{stop.cmd} and \code{stop.sh}), to be used according to the shell of the
+machine. The start script starts the minikube cluster (creating it on the first run), writes the
+kubeconfig for Jenkins, starts Jenkins, the router and ngrok with Docker Compose, makes the ingress
+reachable from the browser, refills Vault, deploys everything with \code{site.yml} if the app is not
+deployed yet, and waits until the app and Kibana answer. From a stopped cluster this takes about
+2.3 minutes. The stop script stops everything and keeps the data. A second pair,
+\code{start-local} and \code{stop-local}, runs the services directly on the machine for
+development, without Kubernetes.
 
 %--------------------------------------------------------------------
 \section{Testing and Results}
@@ -711,7 +714,7 @@ time when only some services change, because unchanged layers come from Docker's
         Total & 4.7 min & 3.9 min \\
         \bottomrule
     \end{tabular}
-    \caption{Stage times of two pipeline runs on a Windows laptop.}
+    \caption{Stage times of two pipeline runs on a laptop.}
     \label{tab:runs}
 \end{table}
 
