@@ -6,6 +6,7 @@ import { Icon } from '../../shared/components/Icon';
 import { Spinner } from '../../shared/components/Spinner';
 import { useAuth } from './AuthProvider';
 import { fetchProviderInfo } from './authApi';
+import { PasswordForm } from './PasswordForm';
 
 // What the login page says when sign-in failed (the backend adds ?error=CODE to the address).
 const LOGIN_ERRORS: Record<string, string> = {
@@ -42,7 +43,7 @@ export function LoginPage() {
       </Link>
 
       <main className="login-box">
-        <h1>Sign in</h1>
+        {provider.data?.provider !== 'password' && <h1>Sign in</h1>}
 
         {errorCode && (
           <div className="error-message" role="alert">
@@ -52,7 +53,8 @@ export function LoginPage() {
 
         {provider.isPending && <Spinner />}
         {provider.isError && <ErrorMessage error={provider.error} onRetry={() => void provider.refetch()} />}
-        {provider.data && (
+        {provider.data?.provider === 'password' && <PasswordForm />}
+        {provider.data && provider.data.provider !== 'password' && (
           <>
             {isDev && (
               <label className="field">
@@ -70,7 +72,7 @@ export function LoginPage() {
             </a>
           </>
         )}
-        <p className="legal">Only students of your campus can sign in, with their institute account.</p>
+        <p className="legal">For students of your campus. Your password is stored hashed and never shown to anyone.</p>
       </main>
 
       <div className="login-divider">Why OnCampus Deals?</div>

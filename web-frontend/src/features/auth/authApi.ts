@@ -19,6 +19,15 @@ export function fetchProviderInfo(): Promise<ProviderInfo> {
   return http.get<ProviderInfo>('/api/auth/config');
 }
 
+/** Email and password sign-in. The answer sets the session cookie. */
+export function signIn(email: string, password: string): Promise<User> {
+  return http.post<User>('/api/auth/signin', { email, password }, { quiet401: true });
+}
+
+export function register(name: string, email: string, password: string): Promise<User> {
+  return http.post<User>('/api/auth/register', { name, email, password });
+}
+
 export function logout(): Promise<void> {
   return http.post<void>('/api/auth/logout');
 }

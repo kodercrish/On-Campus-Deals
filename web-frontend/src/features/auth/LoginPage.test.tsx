@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../../lib/ApiError';
 import { asha } from '../../test/fixtures';
 import { renderWithProviders } from '../../test/render';
 import { AuthProvider } from './AuthProvider';
@@ -79,5 +80,77 @@ describe('LoginPage', () => {
     renderLogin();
 
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
+  describe('with email and password', () => {
+    beforeEach(() => {
+      vi.mocked(authApi.fetchProviderInfo).mockResolvedValue({ provider: 'password', buttonLabel: 'Sign in' });
+    });
+
+    it('signs in and goes to the home page', async () => {
+      vi.mocked(authApi.signIn).mockResolvedValue(asha);
+      renderLogin();
+
+      await userEvent.type(await screen.findByLabelText('Email'), 'asha@campus.edu');
+      await userEvent.type(screen.getByLabelText('Password'), 'a good password');
+      await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+
+      expect(authApi.signIn).toHaveBeenCalledWith('asha@campus.edu', 'a good password');
+      expect(await screen.findByText('home page')).toBeInTheDocument();
+    });
+
+    it('says so when the password is wrong, and stays on the page', async () => {
+      vi.mocked(authApi.signIn).mockRejectedValue(new ApiError(401, 'BAD_CREDENTIALS', 'Wrong email or password.'));
+      renderLogin();
+
+      await userEvent.type(await screen.findByLabelText('Email'), 'asha@campus.edu');
+      await userEvent.type(screen.getByLabelText('Password'), 'nope nope');
+      await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Wrong email or password.');
+      expect(screen.queryByText('home page')).not.toBeInTheDocument();
+    });
+
+    it('creates an account with a name, email and password', async () => {
+      vi.mocked(authApi.register).mockResolvedValue(asha);
+      renderLogin();
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Create an account' }));
+      await userEvent.type(screen.getByLabelText('Your name'), 'Asha Rao');
+      await userEvent.type(screen.getByLabelText('Email'), 'asha@campus.edu');
+      await userEvent.type(screen.getByLabelText('Password'), 'a good password');
+      await userEvent.click(screen.getByRole('button', { name: 'Create your account' }));
+
+      expect(authApi.register).toHaveBeenCalledWith('Asha Rao', 'asha@campus.edu', 'a good password');
+      expect(await screen.findByText('home page')).toBeInTheDocument();
+    });
+
+    it('checks the form before sending it', async () => {
+      renderLogin();
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Create an account' }));
+      await userEvent.type(screen.getByLabelText('Your name'), 'Asha');
+      await userEvent.type(screen.getByLabelText('Email'), 'asha@campus.edu');
+      await userEvent.type(screen.getByLabelText('Password'), 'short');
+      await userEvent.click(screen.getByRole('button', { name: 'Create your account' }));
+
+      expect(screen.getByRole('alert')).toHaveTextContent('at least 8 characters');
+      expect(authApi.register).not.toHaveBeenCalled();
+    });
+
+    it('shows the server reason when the email is taken', async () => {
+      vi.mocked(authApi.register).mockRejectedValue(
+        new ApiError(409, 'EMAIL_TAKEN', 'There is already an account with this email. Sign in instead.'),
+      );
+      renderLogin();
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Create an account' }));
+      await userEvent.type(screen.getByLabelText('Your name'), 'Asha');
+      await userEvent.type(screen.getByLabelText('Email'), 'asha@campus.edu');
+      await userEvent.type(screen.getByLabelText('Password'), 'a good password');
+      await userEvent.click(screen.getByRole('button', { name: 'Create your account' }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('already an account');
+    });
   });
 });

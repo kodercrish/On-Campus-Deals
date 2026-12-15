@@ -146,5 +146,5 @@ if ($Seed -and $allUp) {
 }
 
 Write-Host ''
-Write-Host 'Open http://localhost:8080 and sign in as asha@campus.dev (or any email).' -ForegroundColor Green
+Write-Host 'Open http://localhost:8080 and create an account, or sign in as a sample student (see scripts/seed/catalog.py).' -ForegroundColor Green
 Write-Host "Logs are in $logs. Stop everything with scripts\stop.cmd."

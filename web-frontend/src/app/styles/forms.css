@@ -262,3 +262,19 @@ progress {
 .login-points .icon {
   color: var(--color-focus);
 }
+
+.password-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.password-form .field {
+  margin: 0;
+}
+
+.switch-mode {
+  color: var(--color-text-muted);
+  font-size: 0.86rem;
+  text-align: center;
+}

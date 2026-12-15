@@ -3,8 +3,8 @@
     python scripts/seed/seed.py            # skips if the marketplace already has listings
     python scripts/seed/seed.py --reset    # first removes the listings of the sample students, then seeds again
 
-Everything goes through the gateway like the browser would. Needs the whole stack up, auth started
-with the "local" profile (dev login), and photos in scripts/seed/images (python scripts/seed/fetch_images.py).
+Everything goes through the gateway like the browser would. Needs the whole stack up with password sign-in (the
+default; accounts are created the first time, see SEED_PASSWORD in catalog.py), and photos in scripts/seed/images (python scripts/seed/fetch_images.py).
 Listings are checked by the ML moderation like any other, and the number that were refused is printed.
 Only needs Python, no packages.
 """
@@ -19,9 +19,10 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from catalog import CLOSING_LINES, CONDITION_LINES, ITEMS, USERS
+from catalog import CLOSING_LINES, CONDITION_LINES, ITEMS, SEED_PASSWORD, USERS
 
 GATEWAY = os.environ.get("GATEWAY", "http://localhost:8080")
+PASSWORD = os.environ.get("SEED_PASSWORD", SEED_PASSWORD)
 IMAGES = Path(__file__).parent / "images"
 CONDITION_FACTOR = {"NEW": 1.0, "LIKE_NEW": 0.75, "USED": 0.5}
 TITLE_ENDINGS = [" - like new", " (negotiable)", " - good condition", " - hostel pickup", " - with bill", " - works perfectly"]
@@ -47,8 +48,14 @@ class Student:
         return json.loads(raw) if raw else None
 
     def sign_in(self) -> None:
-        # Follows the redirects of the dev login, which ends with the session cookie in the jar.
-        self.opener.open(f"{GATEWAY}/api/auth/login?hint={self.name}@campus.dev", timeout=60).read()
+        """Signs in with the sample password, creating the account the first time. The cookie lands in the jar."""
+        email = f"{self.name}@campus.dev"
+        try:
+            self.call("POST", "/api/auth/signin", {"email": email, "password": PASSWORD})
+        except Refused as e:
+            if e.status != 401:
+                raise
+            self.call("POST", "/api/auth/register", {"name": self.name.capitalize(), "email": email, "password": PASSWORD})
         self.call("GET", "/api/auth/me")
 
 
@@ -159,8 +166,7 @@ def main() -> int:
         for student in students.values():
             student.sign_in()
     except (urllib.error.URLError, Refused) as e:
-        print(f"Could not sign in through {GATEWAY}: {e}\nIs the stack running, and auth started with "
-              "SPRING_PROFILES_ACTIVE=local?", file=sys.stderr)
+        print(f"Could not sign in through {GATEWAY}: {e}\nIs the stack running? Start it with scripts/start.cmd", file=sys.stderr)
         return 1
     print(f"signed in as {len(students)} students")
 
@@ -228,7 +234,7 @@ def main() -> int:
     print(f"done: {len(created)} listings ({with_photos} with photos, {sold} sold, {refused} refused by moderation) "
           f"and {chats} chats.")
     print(f"Sign in at {GATEWAY} as asha@campus.dev, ben@campus.dev, carol@campus.dev or any of: "
-          + ", ".join(f"{u}@campus.dev" for u in USERS[3:]))
+          + ", ".join(f"{u}@campus.dev" for u in USERS[3:]) + ". Password: SEED_PASSWORD in catalog.py")
     return 0
 
 

@@ -27,6 +27,8 @@ gateway:
     - /api/auth/config
     - /api/auth/login
     - /api/auth/callback
+    - /api/auth/register
+    - /api/auth/signin
     - /api/auth/logout
 
 management:

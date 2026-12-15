@@ -14,7 +14,7 @@ type AuthContextValue = AuthState & { logout: () => Promise<void> };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-const ME_KEY = ['me'];
+export const ME_KEY = ['me'];
 
 /** Asks "who am I?" once when the app starts and shares the answer with every page. */
 export function AuthProvider({ children }: { children: ReactNode }) {

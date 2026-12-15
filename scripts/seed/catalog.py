@@ -135,6 +135,8 @@ CLOSING_LINES = [
     "Moving out this month, so need to sell soon.", "Can meet near the library or the main gate.",
 ]
 
-# Students who sell and buy. The part before @ is the name shown in the app.
+# Students who sell and buy. Each signs in as <name>@campus.dev with SEED_PASSWORD (the sample
+# accounts all share it; change it with the SEED_PASSWORD environment variable before seeding).
+SEED_PASSWORD = "campusdeals"
 USERS = ["asha", "ben", "carol", "deepak", "esha", "farhan", "gauri", "harsh", "isha", "jay", "kiran", "leela",
          "manav", "nisha"]

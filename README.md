@@ -61,9 +61,9 @@ You need Docker Desktop, JDK 21 or newer, Node 22, and Python 3.12 or newer.
        npm install
        npm run dev
 
-5. Open **http://localhost:8080** (the gateway, not 5173). On the login page the dev login lets you type any email to sign in as that user. Use two browser profiles (or an incognito window) to chat between two users. The page follows your system light or dark setting.
+5. Open **http://localhost:8080** (the gateway, not 5173). On the login page, create an account with a name, email and password, or sign in as one of the sample students. Use two browser profiles (or an incognito window) to chat between two users. The page follows your system light or dark setting.
 
-6. **Sample data** (optional, with everything running): `python scripts/seed/seed.py` creates 14 students, about 150 listings with photos (some already sold) and about 30 chats. Sign in as `asha@campus.dev`, `ben@campus.dev` or `carol@campus.dev` to find chats waiting. Run it again with `--reset` to start over. The photos are in `scripts/seed/images` (credits in `CREDITS.md`); `python scripts/seed/fetch_images.py` downloads them again, or better ones if `PEXELS_API_KEY` is set.
+6. **Sample data** (optional, with everything running): `python scripts/seed/seed.py` creates 14 students, about 150 listings with photos (some already sold) and about 30 chats. Sign in as `asha@campus.dev`, `ben@campus.dev` or `carol@campus.dev` (the shared sample password is `SEED_PASSWORD` in `scripts/seed/catalog.py`) to find chats waiting. Run it again with `--reset` to start over. The photos are in `scripts/seed/images` (from Unsplash, listed in `CREDITS.md`), and `scripts/seed/sample-listings` has extra photos and texts for posting listings by hand.
 
 ## Tests
 
@@ -75,7 +75,7 @@ You need Docker Desktop, JDK 21 or newer, Node 22, and Python 3.12 or newer.
 
 ## Configuration
 
-Everything is set by environment variables with local defaults (see each service's `application.yml`). A real deployment needs `MS_TENANT_ID`, `MS_CLIENT_ID`, `MS_CLIENT_SECRET`, `MS_REDIRECT_URI`, `JWT_PRIVATE_KEY` and `LOGIN_STATE_SECRET` for auth. The dev login (`AUTH_PROVIDER=dev`) must never be enabled outside local use.
+Everything is set by environment variables with local defaults (see each service's `application.yml`). Sign-in is email and password by default (`AUTH_PROVIDER=password`; set `AUTH_ALLOWED_EMAIL_DOMAINS` to allow only campus emails). A real deployment needs `JWT_PRIVATE_KEY` for auth. Microsoft sign-in (`AUTH_PROVIDER=microsoft` with the `MS_*` settings) is still there if an institute tenant becomes available. The dev login (`AUTH_PROVIDER=dev`) must never be enabled outside local use.
 
 ## Repository layout
 

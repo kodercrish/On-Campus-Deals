@@ -14,7 +14,7 @@ export function setUnauthorizedHandler(handler: (() => void) | undefined): void 
 }
 
 interface RequestOptions {
-  /** For "who am I?": a 401 there is an answer, not a reason to log out. */
+  /** For "who am I?" and signing in: a 401 there is an answer, not a reason to log out. */
   quiet401?: boolean;
 }
 
@@ -54,7 +54,7 @@ async function toApiError(response: Response): Promise<ApiError> {
 
 export const http = {
   get: <T>(path: string, options?: RequestOptions) => request<T>('GET', path, undefined, options),
-  post: <T>(path: string, body?: unknown) => request<T>('POST', path, body),
+  post: <T>(path: string, body?: unknown, options?: RequestOptions) => request<T>('POST', path, body, options),
   put: <T>(path: string, body?: unknown) => request<T>('PUT', path, body),
   delete: <T>(path: string) => request<T>('DELETE', path),
 };

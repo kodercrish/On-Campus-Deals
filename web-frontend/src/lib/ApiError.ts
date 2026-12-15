@@ -24,6 +24,7 @@ const MESSAGES: Record<string, string> = {
   NOT_PARTICIPANT: 'This is not your chat.',
   MEDIA_LIMIT_REACHED: 'You have reached the limit of files for this listing.',
   STORAGE_UNAVAILABLE: 'File storage is busy. Please try again.',
+  BAD_CREDENTIALS: 'Wrong email or password.',
 };
 
 /** Text that is safe and helpful to show for any error. */
