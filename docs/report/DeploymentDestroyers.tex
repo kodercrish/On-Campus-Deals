@@ -1,0 +1,731 @@
+\documentclass[a4paper,10pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage{fancyhdr}
+\usepackage{geometry}
+\usepackage{float} % For positioning images
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{upquote}
+\usepackage{tikz}
+\usetikzlibrary{shapes,arrows.meta,positioning,fit,backgrounds,calc}
+
+% Page Geometry
+\geometry{a4paper, total={170mm,257mm}, left=20mm, right=20mm, top=30mm, bottom=30mm, headheight=52pt}
+
+% Page Header/Footer Setup
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\includegraphics[width=2cm]{iiitb_logo.jpg}}
+\fancyfoot[L]{International Institute of Information Technology, Bangalore}
+\fancyfoot[R]{Page \thepage}
+
+\setlist{itemsep=1pt, topsep=3pt}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+% A screenshot from screenshots/<file>; a framed placeholder is drawn while the file is missing.
+\newcommand{\screenshot}[3]{%
+\begin{figure}[H]
+    \centering
+    \IfFileExists{screenshots/#1}{%
+        \includegraphics[width=\textwidth,height=0.42\textheight,keepaspectratio]{screenshots/#1}}{%
+        \fbox{\parbox[c][35mm][c]{0.9\textwidth}{\centering\small Screenshot: \texttt{screenshots/#1}}}}
+    \caption{#2}
+    \label{#3}
+\end{figure}}
+
+% Title Details
+\title{\Large\textbf{OnCampus Deals: A Campus Marketplace with an Automated DevOps and MLOps Pipeline} \\
+    \normalsize Project Report, CSE 816 Software Production Engineering \\
+    \normalsize Team DeploymentDestroyers \\
+    \normalsize Krish Bipin Patel (IMT2023134) \\
+    \normalsize Velidanda Krishna Sai (IMT2023094) \\[6pt]
+    \normalsize Repository: \texttt{https://github.com/kodercrish/On-Campus-Deals} \\
+    \normalsize Branch: \texttt{main} (all code, the pipeline and this report are on \texttt{main}) \\
+    }
+\date{}
+
+\begin{document}
+
+\maketitle
+\thispagestyle{fancy}
+
+%--------------------------------------------------------------------
+\section{Introduction}
+
+OnCampus Deals is a marketplace for the students of one campus. A student lists an item with
+photos and a video, other students browse and search the listings, and a buyer chats live with the
+seller. A machine learning service suggests a price and a category while an item is being listed,
+refuses listings that look like scams, rates each asking price against what the item is worth, and
+finds similar listings.
+
+Every push to the \code{main} branch runs an automated pipeline. Jenkins fetches the code, tests the
+six services, retrains the machine learning models, builds six Docker images and pushes them to
+Docker Hub, and Ansible deploys them to a Kubernetes cluster with Helm. Database passwords and keys
+are kept in HashiCorp Vault, application logs go to the ELK stack and are shown on a Kibana
+dashboard, and Horizontal Pod Autoscalers add pods when CPU use rises. After each deployment, a
+drift check compares the live predictions of the models with the data they were trained on.
+
+Table~\ref{tab:tools} maps the requirements of the course to the tools used. The rest of this
+report describes the application briefly, then each part of the pipeline: what it does, how it is
+set up, and why it is there.
+
+\begin{table}[H]
+    \centering
+    \small
+    \begin{tabularx}{\textwidth}{l Y}
+        \toprule
+        Requirement & Tool used \\
+        \midrule
+        Version control & Git and GitHub \\
+        CI/CD & Jenkins (declarative pipeline), GitHub hook trigger for GITScm polling \\
+        Containerization & Docker (one image per service), Docker Compose (CI services, local infrastructure) \\
+        Configuration management & Ansible playbooks with roles \\
+        Orchestration and scaling & Kubernetes (minikube) with Helm, Horizontal Pod Autoscaler \\
+        Monitoring and logging & Elasticsearch, Logstash, Kibana, with Filebeat as the log shipper \\
+        Secure storage & HashiCorp Vault with the Vault Agent injector \\
+        Domain (MLOps) & scikit-learn, MLflow tracking server and model registry, Evidently \\
+        \bottomrule
+    \end{tabularx}
+    \caption{Course requirements and the tools that meet them.}
+    \label{tab:tools}
+\end{table}
+
+%--------------------------------------------------------------------
+\section{The Application}
+
+The application is split into six services behind one API gateway. The browser only talks to the
+gateway. Each Java service has its own PostgreSQL database.
+
+\begin{table}[H]
+    \centering
+    \small
+    \begin{tabularx}{\textwidth}{l Y Y l}
+        \toprule
+        Service & What it does & Stack & Port \\
+        \midrule
+        Web frontend & The pages: browse, search, sell, chat & React, TypeScript, Vite, served by Nginx & 80 \\
+        API gateway & Single entry point; checks the sign-in token, routes to the services & Java 21, Spring Cloud Gateway & 8080 \\
+        Auth service & Accounts, sign-in with email and password, issues signed tokens & Java 21, Spring Boot, PostgreSQL & 8081 \\
+        Marketplace service & Listings, photos and video, search, sold items & Java 21, Spring Boot, PostgreSQL, S3-compatible object store & 8082 \\
+        Chat service & Live chat between buyer and seller, unread counts & Java 21, Spring Boot, WebSocket, PostgreSQL, Redis & 8083 \\
+        ML service & Price, category, moderation, deal rating, similar listings & Python, FastAPI, scikit-learn & 8090 \\
+        \bottomrule
+    \end{tabularx}
+    \caption{The six services.}
+    \label{tab:services}
+\end{table}
+
+The auth service signs tokens with an RSA private key. The gateway checks every token against the
+auth service's public key (published at \code{/.well-known/jwks.json}), so the other services do not
+handle passwords or keys. Photos and videos are stored in RustFS, an S3-compatible object store;
+the browser loads them through pre-signed links. The chat service uses Redis to pass messages
+between chat pods, so a buyer and a seller connected to different pods still see each other's
+messages. A sample data script creates 14 students, about 150 listings with photos, and about 30
+chats.
+
+%--------------------------------------------------------------------
+\section{Pipeline Overview}
+
+Figure~\ref{fig:trigger} shows how a push reaches Jenkins, Figure~\ref{fig:stages} shows the
+stages Jenkins then runs, and Table~\ref{tab:stages} describes each stage.
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        box/.style={draw, rounded corners=2pt, minimum width=21mm, minimum height=9mm,
+                    align=center, font=\small},
+        arr/.style={-{Stealth[length=2mm]}, thick},
+        lab/.style={font=\scriptsize, above, inner sep=1.5pt}]
+
+        \node[box] (git) {git push\\to \texttt{main}};
+        \node[box, right=9mm of git] (gh) {GitHub};
+        \node[box, right=12mm of gh] (ngrok) {ngrok\\tunnel};
+        \node[box, right=9mm of ngrok] (router) {Nginx\\router};
+        \node[box, right=9mm of router] (jenkins) {Jenkins};
+
+        \draw[arr] (git) -- (gh);
+        \draw[arr] (gh) -- node[lab] {webhook} (ngrok);
+        \draw[arr] (ngrok) -- (router);
+        \draw[arr] (router) -- (jenkins);
+    \end{tikzpicture}
+    \caption{How a push reaches Jenkins (Section~\ref{sec:trigger}).}
+    \label{fig:trigger}
+\end{figure}
+
+\begin{table}[H]
+    \centering
+    \small
+    \begin{tabularx}{\textwidth}{l Y}
+        \toprule
+        Stage & What happens \\
+        \midrule
+        Prepare & The image tag is set to the first 8 characters of the commit hash. \\
+        Test & All six services are tested in parallel: \code{mvn verify} for the four Java services,
+        \code{npm ci}, lint, tests and production build for the frontend, \code{pytest} for the ML
+        service. \\
+        Train models & The three models are retrained and each run is recorded in MLflow. A new
+        model replaces the one in use only if it scores better (Section~\ref{sec:mlops}). \\
+        Build images & Six Docker images are built in parallel, tagged with the commit. \\
+        Push images & The images are pushed to Docker Hub with the commit tag and \code{latest}. \\
+        Deploy & Ansible makes sure Vault, the logging stack and MLflow are in place, then Helm
+        rolls out the new tag. Three smoke tests run through the ingress. \\
+        Drift check & Live predictions are compared with the training data, and the reports are kept
+        with the build. \\
+        \bottomrule
+    \end{tabularx}
+    \caption{Stages of the Jenkins pipeline. A failed stage stops the pipeline, so an image that
+    failed its tests is never pushed or deployed.}
+    \label{tab:stages}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        stg/.style={draw, rounded corners=2pt, minimum width=30mm, minimum height=7mm,
+                    align=center, font=\small, fill=gray!8},
+        note/.style={draw, rounded corners=2pt, text width=62mm, minimum height=7mm,
+                     align=left, font=\footnotesize, inner sep=2pt},
+        ext/.style={draw, dashed, rounded corners=2pt, minimum width=24mm, minimum height=7mm,
+                    align=center, font=\footnotesize},
+        arr/.style={-{Stealth[length=2mm]}, thick},
+        side/.style={-{Stealth[length=1.6mm]}}]
+
+        \node[stg] (co) {Checkout};
+        \node[stg, below=3mm of co] (prep) {Prepare};
+        \node[stg, below=3mm of prep] (test) {Test};
+        \node[stg, below=3mm of test] (train) {Train models};
+        \node[stg, below=3mm of train] (build) {Build images};
+        \node[stg, below=3mm of build] (push) {Push images};
+        \node[stg, below=3mm of push] (deploy) {Deploy};
+        \node[stg, below=3mm of deploy] (drift) {Drift check};
+        \node[stg, below=3mm of drift, fill=white] (post) {Post actions};
+
+        \foreach \a/\b in {co/prep, prep/test, test/train, train/build, build/push, push/deploy,
+                           deploy/drift, drift/post}
+            \draw[arr] (\a) -- (\b);
+
+        \node[note, right=8mm of co] (nco) {commit from \texttt{main}};
+        \node[note, right=8mm of prep] (nprep) {image tag = first 8 characters of the commit};
+        \node[note, right=8mm of test] (ntest) {in parallel: 4 $\times$ \texttt{mvn verify},
+            frontend lint, tests and build, ML \texttt{pytest}};
+        \node[note, right=8mm of train] (ntrain) {retrain 3 models, promote only if better};
+        \node[note, right=8mm of build] (nbuild) {6 images in parallel};
+        \node[note, right=8mm of push] (npush) {tags: commit and \texttt{latest}};
+        \node[note, right=8mm of deploy] (ndeploy) {Ansible \texttt{site.yml}: Vault, ELK, MLflow,
+            Helm upgrade, smoke tests};
+        \node[note, right=8mm of drift] (ndrift) {Evidently, live predictions against the training
+            data};
+        \node[note, right=8mm of post] (npost) {publish JUnit results, log out of Docker Hub};
+
+        \foreach \a/\b in {co/nco, prep/nprep, test/ntest, train/ntrain, build/nbuild, push/npush,
+                           deploy/ndeploy, drift/ndrift, post/npost}
+            \draw[densely dotted] (\a) -- (\b);
+
+        \node[ext, right=6mm of ntrain] (mlflow) {MLflow};
+        \node[ext, right=6mm of npush] (hub) {Docker Hub};
+        \node[ext, right=6mm of ndeploy] (k8s) {Kubernetes};
+        \node[ext, right=6mm of ndrift] (es) {Elasticsearch};
+
+        \draw[side] (ntrain) -- (mlflow);
+        \draw[side] (npush) -- (hub);
+        \draw[side] (ndeploy) -- (k8s);
+        \draw[side] (es) -- (ndrift);
+    \end{tikzpicture}
+    \caption{Stages of the Jenkins pipeline, top to bottom. A failed stage stops the run; the post
+    actions always run.}
+    \label{fig:stages}
+\end{figure}
+
+%--------------------------------------------------------------------
+\section{Source Control and the Build Trigger}
+\label{sec:trigger}
+
+The code is in one GitHub repository, with one folder per service, a \code{devops/} folder for the
+pipeline, and the \code{Jenkinsfile} at the root. Work is done on short feature branches that are
+merged into \code{main}; only pushes to \code{main} start the pipeline.
+
+\medskip
+\noindent\begin{minipage}{\textwidth}
+\begin{verbatim}
+On-Campus-Deals/
+|-- api-gateway/           Spring Cloud Gateway (A02)
+|-- auth-service/          accounts and sign-in (A03)
+|-- marketplace-service/   listings, photos, search (A04)
+|-- chat-service/          live chat (A05)
+|-- ml-service/            models: app/, training/, monitoring/ (drift check), tests/
+|-- web-frontend/          React app, served by Nginx (A01)
+|-- devops/
+|   |-- jenkins/           Jenkins image, plugins, casc.yaml
+|   |-- router/            Nginx config that passes only the webhook path
+|   |-- docker-compose.yml Jenkins, router and ngrok
+|   |-- ansible/           playbooks, roles, group_vars
+|   `-- helm/              the oncampus-deals chart
+|-- scripts/               start and stop scripts, sample data (seed/)
+|-- docs/                  architecture and software design
+|-- docker-compose.yml     PostgreSQL, Redis, object store for local development
+|-- Jenkinsfile            the pipeline
+`-- .env.example           names of the secrets needed (no values)
+\end{verbatim}
+\end{minipage}
+\medskip
+
+Jenkins runs on a laptop, which GitHub cannot reach directly. A webhook on the repository calls a
+fixed ngrok address (\code{https://<domain>/oncampus-deals-webhook/}). ngrok forwards the call to a
+small Nginx container (the router), which passes only that one path to Jenkins' \code{/github-webhook/}
+endpoint and answers \code{404} to everything else. Jenkins itself is not exposed to the internet.
+The webhook carries a shared secret, and Jenkins rejects calls that are not signed with it. On a
+valid call the GitHub plugin's trigger (``GitHub hook trigger for GITScm polling'') checks
+\code{main} for new commits and starts a build.
+
+\screenshot{webhook.png}{The repository's webhook to the ngrok address; the last delivery was
+successful.}{fig:webhook}
+
+%--------------------------------------------------------------------
+\section{Jenkins}
+
+Jenkins runs in a container built from \code{devops/jenkins/Dockerfile}, based on the Jenkins LTS
+image with JDK 21. The image also contains every tool the pipeline needs, so nothing has to be
+installed on the host: Maven, Node.js 24, Python 3, the Docker CLI, kubectl, Helm 3.19 and Ansible
+core 2.18 with the \code{kubernetes.core} collection. The Docker CLI talks to the host's Docker
+engine through its socket.
+
+Jenkins is configured as code. A Configuration as Code file (\code{casc.yaml}) creates the admin
+user, the Docker Hub credentials, the webhook secret and the pipeline job \code{oncampus-deals},
+which reads the \code{Jenkinsfile} from the repository. Passwords and tokens are read from
+environment variables taken from a \code{.env} file that is not in Git. Recreating the container
+gives the same Jenkins with no manual setup.
+
+The pipeline never runs two builds at once (\code{disableConcurrentBuilds}), so two deployments
+cannot overlap, and a build is stopped after 60 minutes. The JUnit results of the Java services are
+published in Jenkins after every build, and Jenkins logs out of Docker Hub at the end of every run.
+
+Jenkins, the router and ngrok are started together with Docker Compose
+(\code{devops/docker-compose.yml}). The Jenkins container is attached to minikube's Docker network,
+and a script rewrites the cluster's kubeconfig to the node's address on that network, so kubectl,
+Helm and Ansible inside Jenkins can reach the cluster.
+
+\screenshot{jenkins.png}{The Jenkins pipeline: stages of recent builds.}{fig:jenkins}
+
+%--------------------------------------------------------------------
+\section{Containerization}
+
+Each service has its own Dockerfile. The Java services and the frontend use two stages: the first
+builds the application (Maven, or Node.js and Vite), and the second contains only what is needed to
+run it (a Java 21 runtime, or Nginx with the built files). The ML service also uses two stages; the
+first stage trains the models when no promoted models are supplied (Section~\ref{sec:mlops}). The
+dependency files (\code{pom.xml}, \code{package.json}, \code{requirements.txt}) are copied and the
+dependencies downloaded before the source code, so that layer is reused from Docker's cache when
+only the code changes. The Java and ML containers run as a non-root user. A \code{.dockerignore} in
+each service keeps build output, virtual environments and local model files out of the image.
+
+\begin{table}[H]
+    \centering
+    \small
+    \begin{tabular}{l l l r}
+        \toprule
+        Image (\code{mysticmoose/...}) & Build stage & Run stage & Size \\
+        \midrule
+        \code{oncampus-api-gateway} & \code{maven:3.9-eclipse-temurin-21} & \code{eclipse-temurin:21-jre} & 533 MB \\
+        \code{oncampus-auth-service} & \code{maven:3.9-eclipse-temurin-21} & \code{eclipse-temurin:21-jre} & 565 MB \\
+        \code{oncampus-marketplace-service} & \code{maven:3.9-eclipse-temurin-21} & \code{eclipse-temurin:21-jre} & 605 MB \\
+        \code{oncampus-chat-service} & \code{maven:3.9-eclipse-temurin-21} & \code{eclipse-temurin:21-jre} & 586 MB \\
+        \code{oncampus-ml-service} & \code{python:3.13-slim} & \code{python:3.13-slim} & 607 MB \\
+        \code{oncampus-web-frontend} & \code{node:22-alpine} & \code{nginx:1.27-alpine} & 74 MB \\
+        \bottomrule
+    \end{tabular}
+    \caption{Images on Docker Hub. Every image is tagged with the commit and with \code{latest}.}
+    \label{tab:images}
+\end{table}
+
+The commit tag ties each running pod to the exact code it was built from; \code{latest} is used for
+a first deployment on a new cluster. Docker Compose is used in two places: for the CI services
+(Jenkins, router, ngrok) and, during development, for PostgreSQL, Redis and the object store when
+the services run directly on the machine.
+
+%--------------------------------------------------------------------
+\section{Configuration Management with Ansible}
+
+The deployment is described by Ansible playbooks in \code{devops/ansible/}. Ansible runs inside the
+Jenkins container against \code{localhost}, and talks to Kubernetes through the
+\code{kubernetes.core} modules (\code{k8s}, \code{k8s_info}, \code{helm}). The work is split into
+roles, and each playbook is a list of roles (Table~\ref{tab:roles}).
+
+\begin{table}[H]
+    \centering
+    \small
+    \begin{tabularx}{\textwidth}{l Y}
+        \toprule
+        Role & What it does \\
+        \midrule
+        \code{cluster} & Creates the namespaces: \code{oncampus}, \code{vault}, \code{logging}, \code{mlops}. \\
+        \code{vault} & Installs Vault with Helm, generates the secrets once, sets up Kubernetes sign-in,
+        one policy per application, and writes the secrets. \\
+        \code{logging} & Deploys Elasticsearch, Logstash, Kibana and Filebeat, creates the Kibana data
+        view and imports the dashboard. \\
+        \code{mlops} & Deploys the MLflow tracking server. \\
+        \code{app} & Installs or upgrades the Helm chart with the new image tag, then runs the smoke
+        tests. \\
+        \bottomrule
+    \end{tabularx}
+    \caption{Ansible roles.}
+    \label{tab:roles}
+\end{table}
+
+\code{site.yml} runs all five roles and builds the whole environment on an empty cluster; the
+pipeline runs it on every deploy. Every task is idempotent, so on a running cluster only the parts
+that changed are touched. \code{mlops.yml} only sets up MLflow (used by the training stage), and
+\code{secrets.yml} only refills Vault after a restart. The smoke tests check that the home page
+answers \code{200}, that \code{/api/auth/config} answers through the gateway and the auth service,
+and that \code{/api/listings} refuses a request without a sign-in (\code{401}).
+
+%--------------------------------------------------------------------
+\section{Kubernetes and Helm}
+
+The cluster is a single-node minikube cluster (Kubernetes v1.37, Docker driver, 6 CPUs, 10 GB of
+memory) with the ingress and metrics-server add-ons. \code{minikube tunnel} exposes the ingress on
+\code{127.0.0.1}, and the hosts use nip.io names that resolve to that address:
+\code{oncampus.127.0.0.1.nip.io} for the app, \code{media.127.0.0.1.nip.io} for photos,
+\code{kibana.127.0.0.1.nip.io} and \code{mlflow.127.0.0.1.nip.io}.
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        box/.style={draw, rounded corners=2pt, minimum width=19mm, minimum height=7mm,
+                    align=center, font=\footnotesize},
+        arr/.style={-{Stealth[length=1.8mm]}, thick},
+        ns/.style={draw=gray, dashed, rounded corners=3pt, inner sep=3mm}]
+
+        \node[box] (ing) {Ingress\\(Nginx)};
+        \node[box, right=8mm of ing] (gw) {gateway};
+        \node[box, right=10mm of gw, yshift=15mm] (fe) {frontend};
+        \node[box, below=3mm of fe] (au) {auth};
+        \node[box, below=3mm of au] (mk) {marketplace};
+        \node[box, below=3mm of mk] (ch) {chat};
+        \node[box, right=12mm of au] (pg) {postgres};
+        \node[box, below=3mm of pg] (os) {objectstore};
+        \node[box, below=3mm of os] (rd) {redis};
+        \node[box, right=8mm of os] (ml) {ml};
+
+        \draw[arr] (ing) -- (gw);
+        \draw[arr] (gw.east) -- ++(3mm,0) |- (fe.west);
+        \draw[arr] (gw.east) -- ++(3mm,0) |- (au.west);
+        \draw[arr] (gw.east) -- ++(3mm,0) |- (mk.west);
+        \draw[arr] (gw.east) -- ++(3mm,0) |- (ch.west);
+        \draw[arr] (au) -- (pg);
+        \draw[arr] (mk.north east) -- (pg.south west);
+        \draw[arr] (mk) -- (os);
+        \draw[arr] (ch) -- (rd);
+        \draw[arr] (mk.south east) -- ++(0,-1.5mm) -| (ml.south);
+
+        \begin{scope}[on background layer]
+            \node[ns, fit=(gw)(fe)(au)(mk)(ch)(ml)(pg)(rd)(os)] (oncampus) {};
+        \end{scope}
+        \node[font=\footnotesize\itshape, text=gray, anchor=south east] at (oncampus.north east) {namespace oncampus};
+
+        \node[box, yshift=-14mm] (vault) at (ing |- ch.south) {Vault};
+        \node[box, right=6mm of vault] (fb) {Filebeat};
+        \node[box, right=4mm of fb] (ls) {Logstash};
+        \node[box, right=4mm of ls] (es) {Elastic-\\search};
+        \node[box, right=4mm of es] (kb) {Kibana};
+        \node[box, right=6mm of kb] (mlf) {MLflow};
+        \draw[arr] (fb) -- (ls);
+        \draw[arr] (ls) -- (es);
+        \draw[arr] (es) -- (kb);
+
+        \node[font=\scriptsize\itshape, text=gray, below=1mm of vault] {vault};
+        \node[font=\scriptsize\itshape, text=gray, below=1mm of ls, xshift=8mm] {logging};
+        \node[font=\scriptsize\itshape, text=gray, below=1mm of mlf] {mlops};
+    \end{tikzpicture}
+    \caption{What runs in the cluster, by namespace. Auth, marketplace and chat each have their own
+    database on the PostgreSQL server. Every pod of the app gets its secrets from Vault and has its
+    log lines read by Filebeat; those links are not drawn.}
+    \label{fig:cluster}
+\end{figure}
+
+The app is packaged as one Helm chart (\code{devops/helm/oncampus-deals}). The chart loops over
+the six services in \code{values.yaml} and renders a ServiceAccount, a Deployment and a Service for
+each, plus PostgreSQL (a StatefulSet whose start-up script creates the three databases and their
+users), Redis, the object store (a StatefulSet with its own volume), the ingress and the
+autoscalers. A few details:
+
+\begin{itemize}
+    \item Each container has a startup probe (up to 200 s for the first start of a Java service), a
+    readiness probe and a liveness probe. The Java services use Spring Boot's
+    \code{/actuator/health/readiness} and \code{/liveness}; the ML service reports ready only when
+    all its models are loaded.
+    \item Deployments use rolling updates. With one replica, Kubernetes starts the new pod first and
+    removes the old one only after the new pod passes its readiness probe, so the app keeps
+    answering during an update.
+    \item Helm runs with \texttt{-{}-atomic}: if the new pods do not become ready within 10 minutes,
+    the release is rolled back to the previous version and the pipeline fails.
+    \item Kubernetes service links are turned off (\code{enableServiceLinks: false}). Otherwise
+    Kubernetes adds variables such as \code{REDIS_PORT=tcp://...}, which clash with the chat
+    service's own \code{REDIS_PORT} setting.
+    \item Each Java service requests 150m CPU and 384 MiB of memory, with a limit of 768 MiB, and
+    the JVM uses at most 75\% of the container's memory.
+\end{itemize}
+
+\subsection*{Horizontal Pod Autoscaling}
+
+Five services have a HorizontalPodAutoscaler (\code{autoscaling/v2}) that targets 70\% of the
+requested CPU, measured by metrics-server. Scaling down waits 120 s, so a short burst does not make
+the number of pods go up and down repeatedly. The frontend only serves static files and has no
+autoscaler.
+
+\begin{table}[H]
+    \centering
+    \small
+    \begin{tabular}{l r r r}
+        \toprule
+        Service & Min pods & Max pods & CPU target \\
+        \midrule
+        gateway & 1 & 3 & 70\% \\
+        auth & 1 & 2 & 70\% \\
+        marketplace & 1 & 4 & 70\% \\
+        chat & 1 & 3 & 70\% \\
+        ml & 1 & 3 & 70\% \\
+        \bottomrule
+    \end{tabular}
+    \caption{Autoscaler limits. At rest each service uses about 2\% of its requested CPU and runs
+    one pod.}
+    \label{tab:hpa}
+\end{table}
+
+\screenshot{kubernetes.png}{Pods and autoscalers in the \texttt{oncampus} namespace.}{fig:k8s}
+
+%--------------------------------------------------------------------
+\section{Secrets with Vault}
+
+The app needs database passwords, the RSA key that signs sign-in tokens, a secret for the sign-in
+state, and the access keys of the object store. None of them are in Git, in the Helm chart or in
+the images.
+
+\begin{enumerate}
+    \item \textbf{Generation.} On the first deploy the \code{vault} role generates the passwords and
+    keys (random strings, and an RSA 2048 key made with OpenSSL). It saves them in a file in the
+    Jenkins home directory (\code{~/oncampus-secrets.yml}, readable only by Jenkins), so the same
+    values are used on later deploys. The database is created with these passwords, so they must not
+    change.
+    \item \textbf{Storage.} Vault runs in the \code{vault} namespace, installed with the official
+    Helm chart. Each application has its own path, for example \code{secret/oncampus/auth}.
+    \item \textbf{Access.} Vault's Kubernetes sign-in is enabled. Each application signs in with its
+    own Kubernetes service account and gets a policy that allows reading only its own path. The
+    marketplace service cannot read the auth service's signing key.
+    \item \textbf{Delivery.} The pods carry annotations for the Vault Agent injector. Before the
+    application starts, an init container signs in to Vault and writes the secrets to
+    \code{/vault/secrets/env} in the pod. The container's start command loads that file and then
+    starts the service.
+\end{enumerate}
+
+Vault runs in development mode, which keeps its data in memory. This keeps the setup to a single
+pod with no unsealing, but a restart empties it. Because of this, the pipeline writes the secrets
+again on every deploy, and the start script does the same after the cluster is restarted.
+
+%--------------------------------------------------------------------
+\section{Logging with the ELK Stack}
+
+All four parts run in the \code{logging} namespace with version 8.15.3.
+
+\begin{itemize}
+    \item \textbf{Filebeat} runs as a DaemonSet and reads the log files of every container on the
+    node, adding the namespace, pod and labels from Kubernetes.
+    \item \textbf{Logstash} drops everything outside the app's namespace and sets a \code{service}
+    field from the pod's \code{app} label. It parses JSON lines (the ML service's prediction log),
+    takes the level (\code{INFO}, \code{WARN}, \code{ERROR}) from Spring Boot and Uvicorn lines, and
+    splits the gateway's access log
+    (\code{method=GET path=/api/listings status=200 latencyMs=12 ...}) into fields. Listing ids in
+    paths are replaced with \code{:id}, so \code{/api/listings/:id} counts as one route.
+    \item \textbf{Elasticsearch} (single node) stores one index per day, \code{oncampus-logs-YYYY.MM.dd}.
+    \item \textbf{Kibana} shows the logs. The \code{logging} role creates the data view and imports
+    the ``OnCampus Deals overview'' dashboard from a file in the repository on every run, so the
+    dashboard exists on any new cluster.
+\end{itemize}
+
+The dashboard has ten panels: total log lines, gateway requests, errors and warnings, log lines
+per service over time, log levels, gateway latency over time (by method), responses by status
+code, the busiest API routes with average and maximum latency, ML predictions per model, and a
+table of the latest error and warning lines. A change to the Logstash pipeline restarts Logstash,
+because the pod carries a hash of the pipeline as an annotation.
+
+\screenshot{kibana.png}{The Kibana dashboard ``OnCampus Deals overview''.}{fig:kibana}
+
+%--------------------------------------------------------------------
+\section{MLOps}
+\label{sec:mlops}
+
+\subsection{Models}
+
+The ML service has three trained models and one similarity search (Table~\ref{tab:models}). There
+is no real listing history yet, so the models are trained on synthetic listings generated by
+\code{training/data.py} (6,000 rows, seeded, with the same 90 kinds of item as the sample data).
+Because of this the scores are higher than they would be on real data.
+
+\begin{table}[H]
+    \centering
+    \small
+    \begin{tabularx}{\textwidth}{l Y l}
+        \toprule
+        Model & How it works & Score of the model in use \\
+        \midrule
+        Price & Word tf-idf (1 and 2 word terms) and Ridge regression, trained on the logarithm of the
+        price & mean error 15.1\% of the price \\
+        Moderation & Word and character tf-idf, logistic regression; flags scams, off-platform
+        payment and banned items & F1 1.000 \\
+        Category & tf-idf and logistic regression, scored on items left out of training &
+        accuracy 0.485 \\
+        Similar listings & tf-idf cosine similarity over the given listings (not trained) & -- \\
+        \bottomrule
+    \end{tabularx}
+    \caption{Models of the ML service. Scores are those of the models in use, on the test set of
+    the latest pipeline run. The deal rating (\code{GREAT}, \code{FAIR}, \code{HIGH}) compares the
+    asking price with the price model's estimate: at most 80\% of it is \code{GREAT}, 130\% or more
+    is \code{HIGH}.}
+    \label{tab:models}
+\end{table}
+
+The category hint is shown only when the model's confidence is at least 0.6. Every prediction is
+written as one JSON line with the model, its version, a hash of the input, the output and the
+request id. The listing text itself is not logged.
+
+\subsection{Training in the pipeline}
+
+The ``Train models'' stage runs after the tests and before the images are built.
+
+\begin{enumerate}
+    \item Ansible makes sure the MLflow server is running (the \code{mlops} role).
+    \item The models in use are copied from the Jenkins home directory (\code{~/ml-models}) into the
+    build.
+    \item All three models are retrained. The build number is used as the random seed, which stands
+    in for new data arriving.
+    \item Each new model and the model in use are scored on the same test set. The new model
+    replaces the old one only if it scores better (lower mean error for price, higher F1 for
+    moderation, higher accuracy for category).
+    \item Every run is recorded in MLflow with its settings, scores and the model file. A promoted
+    model gets the alias \code{production} in the model registry.
+    \item The promoted models are saved back to \code{~/ml-models} and copied into the ML image.
+\end{enumerate}
+
+A tie keeps the model in use. In the first pipeline run all three models were promoted, as there
+was no model in use. In build 5 the new price model had a mean error of 15.6\% against 15.7\% for
+the model in use and was promoted; the moderation model scored the same (F1 1.000) and the
+category model scored lower (0.458 against 0.485), so both were kept. In build 8 none of the new
+models scored better and all three were kept. When the ML image is built outside the pipeline,
+with no promoted models, the Dockerfile trains the models itself on the seeded data.
+
+The MLflow server (v3.18.1) runs in the \code{mlops} namespace with a SQLite database and the
+model files on a 2 GB volume, and serves the model files itself, so the training stage needs only
+its address. MLflow's background job runner is turned off: it starts one process per CPU of the
+machine and used about 2 GB of memory on its own; without it the server uses about 370 MB.
+
+\screenshot{mlflow.png}{MLflow: the training runs of the experiment \texttt{oncampus-deals}, each
+with the model version it registered.}{fig:mlflow}
+
+\subsection{Drift check}
+
+The last stage checks whether the live predictions still look like the predictions on the training
+data. It reads up to 5,000 prediction log lines from the last 7 days from Elasticsearch, and
+computes the current models' predictions on 1,000 synthetic listings as the reference. Evidently
+compares the two distributions with a Kolmogorov--Smirnov test, and a p-value below 0.05 counts as
+drift. Inputs are only logged as hashes, so the check compares outputs: the moderation score and
+the suggested price. A model with fewer than 30 live predictions is skipped.
+
+The result is saved as an HTML report per model and a \code{drift.json} summary, kept with the
+Jenkins build. The check reports drift but does not fail the build. In the latest runs the
+moderation model showed drift (p-value 0.0, average live score 0.027 against 0.143 on the
+reference, 150 live predictions): the real listings are much cleaner than the synthetic data,
+where 15\% of the listings are deliberate violations. The price model was skipped because no live
+price suggestions had been logged yet. Evidently 0.7.23 does not work with pandas 3, so pandas is
+pinned to 2.3.3 for this step.
+
+%--------------------------------------------------------------------
+\section{Running the Environment}
+
+\texttt{scripts\textbackslash start.cmd} brings up the whole environment on Windows: it starts the
+minikube cluster (creating it on the first run), writes the kubeconfig for Jenkins, starts Jenkins,
+the router and ngrok with Docker Compose, starts \code{minikube tunnel}, refills Vault, deploys
+everything with \code{site.yml} if the app is not deployed yet, and waits until the app and Kibana
+answer. From a stopped cluster this takes about 2.3 minutes. \texttt{scripts\textbackslash stop.cmd}
+stops everything and keeps the data.
+
+%--------------------------------------------------------------------
+\section{Testing and Results}
+
+\subsection{Automated tests}
+
+The pipeline runs 562 tests on every push (Table~\ref{tab:tests}). The Java tests that use a
+database start their own embedded PostgreSQL, so they need no Docker containers. JUnit results are
+published in Jenkins.
+
+\begin{table}[H]
+    \centering
+    \small
+    \begin{tabular}{l l r}
+        \toprule
+        Service & Tool & Tests \\
+        \midrule
+        API gateway & JUnit (Maven) & 34 \\
+        Auth service & JUnit (Maven) & 66 \\
+        Marketplace service & JUnit (Maven) & 119 \\
+        Chat service & JUnit (Maven) & 89 \\
+        Web frontend & Vitest, plus ESLint and a production build & 214 \\
+        ML service & pytest & 40 \\
+        \midrule
+        Total & & 562 \\
+        \bottomrule
+    \end{tabular}
+    \caption{Tests run by the pipeline. All pass; one Java test is skipped.}
+    \label{tab:tests}
+\end{table}
+
+The first pipeline run found two problems that did not appear on the development machine. The
+frontend tests crashed because the Jenkins image had Node.js 22.12, which is too old for a library
+the test runner uses; the image now has Node.js 24. One chat test counted all the chats in a
+database shared with another test class, so its result depended on the order the tests ran in; it
+now checks only the chats it created.
+
+\subsection{Pipeline runs}
+
+Table~\ref{tab:runs} shows the stage times of two runs started by a push. Most of the time is
+spent in the tests, the push to Docker Hub and the deployment. Building the images takes little
+time when only some services change, because unchanged layers come from Docker's cache.
+
+\begin{table}[H]
+    \centering
+    \small
+    \begin{tabular}{l r r}
+        \toprule
+        Stage & Build 4 & Build 5 \\
+        \midrule
+        Test & 73 s & 76 s \\
+        Train models & 51 s & 32 s \\
+        Build images & 16 s & 11 s \\
+        Push images & 54 s & 54 s \\
+        Deploy & 55 s & 49 s \\
+        Drift check & 27 s & 8 s \\
+        \midrule
+        Total & 4.7 min & 3.9 min \\
+        \bottomrule
+    \end{tabular}
+    \caption{Stage times of two pipeline runs on a Windows laptop.}
+    \label{tab:runs}
+\end{table}
+
+After each deployment the pods run the images of the commit that was pushed, the smoke tests pass,
+and refreshing the browser shows the new version.
+
+%--------------------------------------------------------------------
+\section{Summary}
+
+A push to \code{main} reaches Jenkins through a GitHub webhook, and the pipeline tests all six
+services, retrains the models with MLflow tracking, builds and pushes six images to Docker Hub, and
+deploys them to Kubernetes with Ansible and Helm. Secrets come from Vault, each application reading
+only its own, logs are collected by the ELK stack and shown on a Kibana dashboard, five services
+scale with Horizontal Pod Autoscalers, and a drift check compares live predictions with the
+training data after every deployment.
+
+\end{document}
