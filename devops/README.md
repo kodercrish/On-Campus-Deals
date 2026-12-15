@@ -1,0 +1,43 @@
+# DevOps: from a push to a running deployment
+
+```
+git push ──► GitHub webhook ──► ngrok tunnel ──► router ──► Jenkins
+                                                              │
+     test 6 services ◄────────────────────────────────────────┤
+     build 6 images, push to Docker Hub (tag = commit) ◄──────┤
+     Ansible: Vault + logging + Helm rollout + smoke test ◄───┘
+                                                              │
+                         Kubernetes (minikube "oncampus") ◄───┘
+```
+
+| Piece | Where | What it does |
+|---|---|---|
+| Jenkins | `jenkins/` (image + `casc.yaml`), runs from `docker-compose.yml` | Configured as code. One pipeline job, `oncampus-deals`, built from the repo's `Jenkinsfile` on every push to `main`. The image carries JDK 21, Maven, Node, Python, the Docker CLI, kubectl, Helm and Ansible, so nothing is installed on the host. |
+| Webhook path | `router/nginx.conf`, `ngrok` service | GitHub calls `https://<NGROK_DOMAIN>/oncampus-deals-webhook/`. ngrok forwards to the router, which lets only that path through to Jenkins (`/github-webhook/`); Jenkins itself is not on the internet. |
+| Images | Docker Hub `mysticmoose/oncampus-<service>` | Six images, tagged with the short commit hash and `latest`. |
+| Ansible | `ansible/` | `site.yml` builds the whole environment (namespaces, Vault, ELK, app); `deploy.yml` only Vault and the app. Roles: `cluster`, `vault`, `logging`, `app`. Runs inside the Jenkins container. |
+| Helm | `helm/oncampus-deals/` | The six services (Deployment, Service, ServiceAccount), PostgreSQL, Redis, the object store, the ingress, and a HorizontalPodAutoscaler for gateway, auth, marketplace, chat and ml. |
+| Vault | namespace `vault` | Holds the database passwords, the JWT signing key and the object store keys. Each pod signs in with its Kubernetes service account and can read only its own secrets; the Vault Agent writes them into the pod before the service starts. Dev mode (in memory), refilled by Ansible on every deploy. |
+| ELK | namespace `logging` | Filebeat on the node reads every container's log, Logstash keeps the app's namespace and parses JSON lines, Elasticsearch stores them in `oncampus-logs-*`, Kibana shows them. |
+
+## Running it
+
+Needs Docker Desktop and minikube. Secrets come from the project's `.env` (see `.env.example`).
+
+```powershell
+minikube start -p oncampus --driver=docker --cpus=6 --memory=10240 --addons=ingress,metrics-server
+powershell -File devops\kubeconfig.ps1                        # lets Jenkins reach the cluster
+docker compose -f devops\docker-compose.yml --env-file .env up -d --build
+minikube tunnel -p oncampus                                    # keep running: serves the ingress on 127.0.0.1
+```
+
+| Address | |
+|---|---|
+| http://localhost:9090 | Jenkins (`admin`, password `JENKINS_ADMIN_PASSWORD` in `.env`) |
+| http://oncampus.127.0.0.1.nip.io | The app on Kubernetes |
+| http://kibana.127.0.0.1.nip.io | Kibana: Discover, data view "OnCampus Deals logs" |
+
+A push to `main` runs the whole pipeline. To deploy by hand from the Jenkins container:
+`docker exec -u jenkins -w /var/jenkins_home/workspace/oncampus-deals/devops/ansible oncampus-ci-jenkins-1 ansible-playbook site.yml -e image_tag=<tag>`.
+
+The generated passwords and keys are kept in the Jenkins container (`~/oncampus-secrets.yml`) so they survive Vault restarts; they are never in git.
