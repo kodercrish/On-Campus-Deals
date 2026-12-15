@@ -6,6 +6,7 @@ import { Icon } from '../../shared/components/Icon';
 import type { ChatView, Page } from '../../shared/types';
 import { useCurrentUser } from '../auth/AuthProvider';
 import { useChatSocket } from './ChatSocketProvider';
+import { fetchChat } from './chatsApi';
 
 const SHOW_FOR_MS = 6000;
 const MAX_SHOWN = 3;
@@ -13,17 +14,18 @@ const MAX_SHOWN = 3;
 interface Toast {
   key: string;
   chatId: string;
-  from: string;
+  /** Null until we know who wrote. */
+  from: string | null;
   text: string;
 }
 
 /** The name of the other person in a chat, if "My chats" has been loaded. */
-function nameFor(chatId: string, lists: [unknown, Page<ChatView> | undefined][]): string {
+function nameFor(chatId: string, lists: [unknown, Page<ChatView> | undefined][]): string | null {
   for (const [, list] of lists) {
     const chat = list?.items.find((c) => c.id === chatId);
     if (chat) return chat.otherUser.name;
   }
-  return 'New message';
+  return null;
 }
 
 /**
@@ -51,6 +53,14 @@ export function NewMessageToasts() {
           text: message.text,
         };
         setToasts((current) => [...current.filter((t) => t.chatId !== chatId), toast].slice(-MAX_SHOWN));
+        if (!toast.from) {
+          // Not in "My chats" yet (it has not been opened, or it is a new chat): ask who it is.
+          queryClient.fetchQuery({ queryKey: ['chat', chatId], queryFn: () => fetchChat(chatId) }).then(
+            (chat) =>
+              setToasts((current) => current.map((t) => (t.key === toast.key ? { ...t, from: chat.otherUser.name } : t))),
+            () => {},
+          );
+        }
         setTimeout(() => setToasts((current) => current.filter((t) => t.key !== toast.key)), SHOW_FOR_MS);
       }),
     [socket, queryClient, me.userId, pathname],
@@ -67,9 +77,9 @@ export function NewMessageToasts() {
       {toasts.map((toast) => (
         <div key={toast.key} className="toast" role="status">
           <button type="button" className="toast-body" onClick={() => open(toast)}>
-            <Avatar name={toast.from} />
+            {toast.from ? <Avatar name={toast.from} /> : <Icon name="chat" size={22} />}
             <span>
-              <strong>{toast.from}</strong>
+              <strong>{toast.from ?? 'New message'}</strong>
               <span className="toast-text">{toast.text}</span>
             </span>
           </button>

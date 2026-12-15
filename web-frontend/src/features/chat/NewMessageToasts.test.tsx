@@ -8,11 +8,13 @@ import { renderWithProviders } from '../../test/render';
 import { AuthProvider } from '../auth/AuthProvider';
 import { ProtectedRoute } from '../auth/ProtectedRoute';
 import * as authApi from '../auth/authApi';
+import * as chatsApi from './chatsApi';
 import type { ChatSocket } from './ChatSocket';
 import { ChatSocketContext } from './ChatSocketProvider';
 import { NewMessageToasts } from './NewMessageToasts';
 
 vi.mock('../auth/authApi');
+vi.mock('./chatsApi');
 
 type Listener = Parameters<ChatSocket['subscribe']>[0];
 
@@ -87,5 +89,16 @@ describe('NewMessageToasts', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Dismiss' }));
 
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('finds out who wrote when that chat is not in the list yet', async () => {
+    vi.mocked(chatsApi.fetchChat).mockResolvedValue(chatView({ id: 'chat-9', otherUser: { userId: 'u9', name: 'Carol' } }));
+    const { arrive } = setUp('/');
+    await screen.findByTestId('where');
+
+    arrive(fromBen('chat-9'));
+
+    expect(await screen.findByText('Carol')).toBeInTheDocument();
+    expect(chatsApi.fetchChat).toHaveBeenCalledWith('chat-9');
   });
 });
