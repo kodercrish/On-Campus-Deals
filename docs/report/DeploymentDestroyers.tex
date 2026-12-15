@@ -99,7 +99,7 @@ set up, and why it is there.
 \section{The Application}
 
 The application is split into six services behind one API gateway. The browser only talks to the
-gateway. Each Java service has its own PostgreSQL database.
+gateway. The auth, marketplace and chat services each have their own PostgreSQL database.
 
 \begin{table}[H]
     \centering
@@ -121,11 +121,11 @@ gateway. Each Java service has its own PostgreSQL database.
 \end{table}
 
 The auth service signs tokens with an RSA private key. The gateway checks every token against the
-auth service's public key (published at \code{/.well-known/jwks.json}), so the other services do not
-handle passwords or keys. Photos and videos are stored in RustFS, an S3-compatible object store;
+auth service's public key (published at \code{/.well-known/jwks.json}) and passes the user's id to
+the services in a request header, so the other services do not handle passwords or keys. Photos and videos are stored in RustFS, an S3-compatible object store;
 the browser loads them through pre-signed links. The chat service uses Redis to pass messages
 between chat pods, so a buyer and a seller connected to different pods still see each other's
-messages. A sample data script creates 14 students, about 150 listings with photos, and about 30
+messages. A sample data script creates 14 students, about 150 listings with photos, and about 35
 chats.
 
 %--------------------------------------------------------------------
@@ -573,16 +573,16 @@ Because of this the scores are higher than they would be on real data.
         Model & How it works & Score of the model in use \\
         \midrule
         Price & Word tf-idf (1 and 2 word terms) and Ridge regression, trained on the logarithm of the
-        price & mean error 15.1\% of the price \\
+        price & average error 14.7\% of the price \\
         Moderation & Word and character tf-idf, logistic regression; flags scams, off-platform
         payment and banned items & F1 1.000 \\
         Category & tf-idf and logistic regression, scored on items left out of training &
-        accuracy 0.485 \\
+        accuracy 0.520 \\
         Similar listings & tf-idf cosine similarity over the given listings (not trained) & -- \\
         \bottomrule
     \end{tabularx}
     \caption{Models of the ML service. Scores are those of the models in use, on the test set of
-    the latest pipeline run. The deal rating (\code{GREAT}, \code{FAIR}, \code{HIGH}) compares the
+    pipeline build 14 (each build draws a new test set, so the scores move a little between builds). The deal rating (\code{GREAT}, \code{FAIR}, \code{HIGH}) compares the
     asking price with the price model's estimate: at most 80\% of it is \code{GREAT}, 130\% or more
     is \code{HIGH}.}
     \label{tab:models}
@@ -603,18 +603,20 @@ The ``Train models'' stage runs after the tests and before the images are built.
     \item All three models are retrained. The build number is used as the random seed, which stands
     in for new data arriving.
     \item Each new model and the model in use are scored on the same test set. The new model
-    replaces the old one only if it scores better (lower mean error for price, higher F1 for
-    moderation, higher accuracy for category).
+    replaces the old one only if it scores better (lower average percentage error for price, higher
+    F1 for moderation, higher accuracy for category).
     \item Every run is recorded in MLflow with its settings, scores and the model file. A promoted
     model gets the alias \code{production} in the model registry.
     \item The promoted models are saved back to \code{~/ml-models} and copied into the ML image.
 \end{enumerate}
 
 A tie keeps the model in use. In the first pipeline run all three models were promoted, as there
-was no model in use. In build 5 the new price model had a mean error of 15.6\% against 15.7\% for
-the model in use and was promoted; the moderation model scored the same (F1 1.000) and the
+was no model in use. In build 5 the new price model had an average error of 15.6\% against 15.7\%
+for the model in use and was promoted; the moderation model scored the same (F1 1.000) and the
 category model scored lower (0.458 against 0.485), so both were kept. In build 8 none of the new
-models scored better and all three were kept. When the ML image is built outside the pipeline,
+models scored better and all three were kept. In build 12 the new category model reached an
+accuracy of 0.520 against 0.485 and was promoted. The moderation model has scored F1 1.000 in every
+build, so it has never been replaced. When the ML image is built outside the pipeline,
 with no promoted models, the Dockerfile trains the models itself on the seeded data.
 
 The MLflow server (v3.18.1) runs in the \code{mlops} namespace with a SQLite database and the
@@ -660,9 +662,10 @@ development, without Kubernetes.
 
 \subsection{Automated tests}
 
-The pipeline runs 562 tests on every push (Table~\ref{tab:tests}). The Java tests that use a
-database start their own embedded PostgreSQL, so they need no Docker containers. JUnit results are
-published in Jenkins.
+The pipeline runs 562 tests on every push (Table~\ref{tab:tests}). Most Java tests that use a
+database start their own embedded PostgreSQL, so they need no Docker containers. One auth test uses
+a Testcontainers PostgreSQL instead and is skipped in the Jenkins run; it is the one skipped test.
+JUnit results are published in Jenkins.
 
 \begin{table}[H]
     \centering
