@@ -122,4 +122,32 @@ class ChatTest {
                     assertThat(e.getCode()).isEqualTo(code);
                 });
     }
+
+    @Test
+    void writingMarksTheChatReadForTheWriterOnly() {
+        Chat chat = Chat.start(UUID.randomUUID(), seller, ListingStatus.ACTIVE, buyer, now);
+
+        Message message = chat.post(buyer, MessageText.of("Hi"), ListingStatus.ACTIVE, now.plusSeconds(10));
+
+        assertThat(chat.lastReadBy(buyer)).isEqualTo(message.getCreatedAt());
+        assertThat(chat.lastReadBy(seller)).isNull();
+    }
+
+    @Test
+    void theReadMarkerNeverMovesBackwards() {
+        Chat chat = Chat.start(UUID.randomUUID(), seller, ListingStatus.ACTIVE, buyer, now);
+
+        chat.markRead(seller, now.plusSeconds(60));
+        chat.markRead(seller, now.plusSeconds(30));
+
+        assertThat(chat.lastReadBy(seller)).isEqualTo(now.plusSeconds(60).truncatedTo(java.time.temporal.ChronoUnit.MICROS));
+    }
+
+    @Test
+    void onlyThePeopleInTheChatCanMarkItRead() {
+        Chat chat = Chat.start(UUID.randomUUID(), seller, ListingStatus.ACTIVE, buyer, now);
+
+        assertThatThrownBy(() -> chat.markRead(UUID.randomUUID(), now))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("NOT_PARTICIPANT"));
+    }
 }

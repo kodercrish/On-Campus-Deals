@@ -157,4 +157,23 @@ class ChatRepositoryPersistenceTest {
         assertThat(loaded.getLastMessagePreview()).isEqualTo("second");
         assertThat(loaded.getLastMessageAt()).isEqualTo(last.getCreatedAt());
     }
+
+    @Test
+    void unreadCountsOnlyTheOtherPersonsMessagesAfterTheReadMarker() {
+        Chat first = newChat(UUID.randomUUID(), seller, buyer, t0);
+        say(first, buyer, "Is it available?", t0.plusSeconds(1));
+        say(first, seller, "Yes", t0.plusSeconds(2));
+        say(first, seller, "Come at 5", t0.plusSeconds(3));
+        Chat second = newChat(UUID.randomUUID(), seller, buyer, t0);
+        say(second, seller, "Still interested?", t0.plusSeconds(4));
+
+        // The buyer read the first chat up to "Yes"; the seller wrote last everywhere.
+        first.markRead(buyer, t0.plusSeconds(2));
+        chats.saveAndFlush(first);
+
+        assertThat(messages.countUnreadFor(buyer)).isEqualTo(2);     // "Come at 5" and "Still interested?"
+        assertThat(messages.countUnreadFor(seller)).isZero();        // the buyer's question came before the seller replied
+        assertThat(messages.countByChatIdAndSenderIdNotAndCreatedAtAfter(first.getId(), buyer, t0.plusSeconds(2))).isEqualTo(1);
+        assertThat(messages.countByChatIdAndSenderIdNot(second.getId(), buyer)).isEqualTo(1);
+    }
 }

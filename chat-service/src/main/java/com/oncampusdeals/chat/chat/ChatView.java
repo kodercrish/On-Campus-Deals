@@ -6,7 +6,8 @@ import java.util.UUID;
 /**
  * A chat as shown in "My chats" and in the chat header.
  *
- * @param canSend false when the listing is sold or removed: the chat is then read-only
+ * @param canSend     false when the listing is sold or removed: the chat is then read-only
+ * @param unreadCount messages from the other person that this user has not seen yet
  */
 public record ChatView(
         UUID id,
@@ -14,7 +15,8 @@ public record ChatView(
         UserView otherUser,
         String lastMessagePreview,
         Instant lastMessageAt,
-        boolean canSend) {
+        boolean canSend,
+        long unreadCount) {
 
     public record ListingView(UUID id, String title, String thumbnailUrl, ListingStatus status) {
     }

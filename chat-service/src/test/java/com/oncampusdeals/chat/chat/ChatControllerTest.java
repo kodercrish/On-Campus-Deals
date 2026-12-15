@@ -38,7 +38,7 @@ class ChatControllerTest {
 
     private ChatView view() {
         return new ChatView(chatId, new ChatView.ListingView(listingId, "Physics book", "https://img/1", ListingStatus.ACTIVE),
-                new ChatView.UserView(UUID.randomUUID(), "Asha"), "hello", now, true);
+                new ChatView.UserView(UUID.randomUUID(), "Asha"), "hello", now, true, 2);
     }
 
     @Test
@@ -154,5 +154,22 @@ class ChatControllerTest {
                 .andExpect(status().isCreated());
 
         verify(service).sendMessage(eq(chatId), eq(user), eq("hi"), eq(null));
+    }
+
+    @Test
+    void theUnreadBadgeCountComesFromTheService() throws Exception {
+        when(service.unreadCount(user)).thenReturn(4L);
+
+        mvc.perform(get("/api/chats/unread").header("X-User-Id", user.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.count").value(4));
+    }
+
+    @Test
+    void markingAChatReadAnswersNoContent() throws Exception {
+        mvc.perform(post("/api/chats/{id}/read", chatId).header("X-User-Id", user.toString()))
+                .andExpect(status().isNoContent());
+
+        verify(service).markRead(chatId, user);
     }
 }

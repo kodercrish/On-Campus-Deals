@@ -45,6 +45,13 @@ public class Chat {
     @Column(name = "last_message_preview")
     private String lastMessagePreview;
 
+    // Up to when each side has read the chat; null = nothing read yet.
+    @Column(name = "buyer_last_read_at")
+    private Instant buyerLastReadAt;
+
+    @Column(name = "seller_last_read_at")
+    private Instant sellerLastReadAt;
+
     protected Chat() {
         // for JPA
     }
@@ -76,6 +83,7 @@ public class Chat {
         this.lastMessageAt = message.getCreatedAt();
         String body = text.value();
         this.lastMessagePreview = body.length() <= PREVIEW_LENGTH ? body : body.substring(0, PREVIEW_LENGTH);
+        markRead(senderId, message.getCreatedAt());     // whoever writes has seen everything before it
         return message;
     }
 
@@ -91,6 +99,22 @@ public class Chat {
         if (!buyerId.equals(userId) && !sellerId.equals(userId)) {
             throw new ApiException(HttpStatus.FORBIDDEN, "NOT_PARTICIPANT", "This is not your chat");
         }
+    }
+
+    /** The user has seen the chat up to this moment. Never moves backwards. */
+    public void markRead(UUID userId, Instant now) {
+        requireParticipant(userId);
+        Instant at = now.truncatedTo(ChronoUnit.MICROS);
+        if (buyerId.equals(userId)) {
+            buyerLastReadAt = buyerLastReadAt == null || at.isAfter(buyerLastReadAt) ? at : buyerLastReadAt;
+        } else {
+            sellerLastReadAt = sellerLastReadAt == null || at.isAfter(sellerLastReadAt) ? at : sellerLastReadAt;
+        }
+    }
+
+    /** Up to when this user has read the chat, or null if never. */
+    public Instant lastReadBy(UUID userId) {
+        return buyerId.equals(userId) ? buyerLastReadAt : sellerLastReadAt;
     }
 
     /** The person on the other side of the conversation. */

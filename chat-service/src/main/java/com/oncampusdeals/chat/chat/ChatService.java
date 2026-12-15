@@ -109,6 +109,26 @@ public class ChatService {
         return view;
     }
 
+    /** The user has the chat open and has seen everything in it. */
+    public void markRead(UUID chatId, UUID userId) {
+        transaction.executeWithoutResult(tx -> {
+            Chat chat = loadFor(chatId, userId);
+            chat.markRead(userId, clock.instant());
+        });
+    }
+
+    /** All unread messages of the user, for the badge in the header. */
+    public long unreadCount(UUID userId) {
+        return messages.countUnreadFor(userId);
+    }
+
+    private long unreadIn(Chat chat, UUID userId) {
+        Instant readUpTo = chat.lastReadBy(userId);
+        return readUpTo == null
+                ? messages.countByChatIdAndSenderIdNot(chat.getId(), userId)
+                : messages.countByChatIdAndSenderIdNotAndCreatedAtAfter(chat.getId(), userId, readUpTo);
+    }
+
     private Chat create(UUID buyerId, ListingInfo listing) {
         Chat chat = Chat.start(listing.id(), listing.ownerId(), listing.status(), buyerId, clock.instant());
         try {
@@ -135,7 +155,8 @@ public class ChatService {
             UUID other = chat.otherParty(viewerId);
             return new ChatView(chat.getId(), listing,
                     new ChatView.UserView(other, names.getOrDefault(other, UserDirectory.UNKNOWN_NAME)),
-                    chat.getLastMessagePreview(), chat.getLastMessageAt(), chat.isOpen(listing.status()));
+                    chat.getLastMessagePreview(), chat.getLastMessageAt(), chat.isOpen(listing.status()),
+                    unreadIn(chat, viewerId));
         }).toList();
     }
 

@@ -2,6 +2,7 @@ package com.oncampusdeals.chat.chat;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
@@ -38,6 +39,19 @@ public class ChatController {
     @GetMapping
     public PageResponse<ChatView> myChats(@CurrentUser UUID userId, @RequestParam(defaultValue = "0") int page) {
         return service.myChats(userId, page);
+    }
+
+    /** The number of unread messages across all chats, for the badge in the header. */
+    @GetMapping("/unread")
+    public Map<String, Long> unread(@CurrentUser UUID userId) {
+        return Map.of("count", service.unreadCount(userId));
+    }
+
+    /** The user has the chat open: everything in it counts as read. */
+    @PostMapping("/{chatId}/read")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void markRead(@CurrentUser UUID userId, @PathVariable UUID chatId) {
+        service.markRead(chatId, userId);
     }
 
     @GetMapping("/{chatId}")

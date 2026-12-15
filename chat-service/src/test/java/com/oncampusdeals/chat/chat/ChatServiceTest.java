@@ -275,4 +275,38 @@ class ChatServiceTest {
         assertThat(view.listing().status()).isEqualTo(ListingStatus.REMOVED);
         assertThat(view.canSend()).isFalse();
     }
+
+    @Test
+    void myChatsSayHowManyMessagesAreUnread() {
+        Chat neverOpened = Chat.start(listingId, seller, ListingStatus.ACTIVE, buyer, clock.instant());
+        Chat readBefore = Chat.start(UUID.randomUUID(), seller, ListingStatus.ACTIVE, buyer, clock.instant());
+        readBefore.markRead(buyer, clock.instant());
+        when(chats.findForUser(eq(buyer), any())).thenReturn(new PageImpl<>(List.of(neverOpened, readBefore)));
+        when(listings.findAll(any())).thenReturn(Map.of());
+        when(users.namesOf(any())).thenReturn(Map.of());
+        when(messages.countByChatIdAndSenderIdNot(neverOpened.getId(), buyer)).thenReturn(3L);
+        when(messages.countByChatIdAndSenderIdNotAndCreatedAtAfter(eq(readBefore.getId()), eq(buyer), any())).thenReturn(1L);
+
+        var page = service.myChats(buyer, 0);
+
+        assertThat(page.items()).extracting(ChatView::unreadCount).containsExactly(3L, 1L);
+    }
+
+    @Test
+    void openingAChatMarksItRead() {
+        Chat chat = Chat.start(listingId, seller, ListingStatus.ACTIVE, buyer, clock.instant());
+        when(chats.findById(chat.getId())).thenReturn(Optional.of(chat));
+
+        service.markRead(chat.getId(), seller);
+
+        assertThat(chat.lastReadBy(seller)).isEqualTo(clock.instant());
+    }
+
+    @Test
+    void someoneOutsideTheChatCannotMarkItRead() {
+        Chat chat = Chat.start(listingId, seller, ListingStatus.ACTIVE, buyer, clock.instant());
+        when(chats.findById(chat.getId())).thenReturn(Optional.of(chat));
+
+        assertThatThrownBy(() -> service.markRead(chat.getId(), stranger)).isInstanceOf(ApiException.class);
+    }
 }
