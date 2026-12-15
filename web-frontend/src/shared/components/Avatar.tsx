@@ -1,4 +1,5 @@
-const COLOURS = ['#3b6fd8', '#d1603d', '#2a9d8f', '#8d5fd3', '#c2437a', '#4f8a3c', '#b8791a', '#2f7fa8'];
+// The colours themselves are --avatar-1 to --avatar-8 in the theme.
+const AVATAR_COLOURS = 8;
 
 /** "Asha Rao" becomes "AR". */
 export function initials(name: string): string {
@@ -8,16 +9,16 @@ export function initials(name: string): string {
   return letters.toUpperCase();
 }
 
-/** The same name always gets the same colour. */
-function colourFor(name: string): string {
+/** The same name always gets the same colour, 1 to 8. */
+function colourFor(name: string): number {
   let hash = 0;
   for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return COLOURS[hash % COLOURS.length];
+  return (hash % AVATAR_COLOURS) + 1;
 }
 
 export function Avatar({ name, large }: { name: string; large?: boolean }) {
   return (
-    <span className={`avatar ${large ? 'avatar-large' : ''}`.trim()} style={{ background: colourFor(name) }} aria-hidden="true">
+    <span className={`avatar avatar-${colourFor(name)} ${large ? 'avatar-large' : ''}`.trim()} aria-hidden="true">
       {initials(name)}
     </span>
   );

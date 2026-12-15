@@ -11,6 +11,7 @@ vi.mock('./browseApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./browseApi')>()),
   searchListings: vi.fn(),
   fetchDeals: vi.fn(),
+  fetchCategoryPreview: vi.fn(),
 }));
 
 /** Shows the address, so a test can see what the page put in it. */
@@ -42,6 +43,7 @@ describe('BrowsePage', () => {
     vi.resetAllMocks();
     vi.mocked(browseApi.searchListings).mockResolvedValue(page());
     vi.mocked(browseApi.fetchDeals).mockResolvedValue([]);
+    vi.mocked(browseApi.fetchCategoryPreview).mockResolvedValue(page([]));
   });
 
   it('shows what other students are selling', async () => {
@@ -56,7 +58,7 @@ describe('BrowsePage', () => {
 
     const physics = await screen.findByRole('link', { name: /Physics book/ });
     expect(physics).toHaveAttribute('href', '/listings/a');
-    expect(within(physics).getByText('₹450.00')).toBeInTheDocument();
+    expect(within(physics).getByLabelText('₹450')).toBeInTheDocument();
     expect(within(physics).getByText('Sold by Ben')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Desk lamp/ })).toHaveTextContent('₹1,250.50');
   });
@@ -77,14 +79,14 @@ describe('BrowsePage', () => {
     expect(browseApi.searchListings).toHaveBeenCalledWith(
       expect.objectContaining({ q: 'lamp', category: 'ELECTRONICS', page: 0 }),
     );
-    expect(screen.getByLabelText('Category')).toHaveValue('ELECTRONICS');
+    expect(screen.getByRole('button', { name: 'Electronics' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('filters by category straight away', async () => {
     renderBrowse();
     await screen.findByRole('link', { name: /Physics book/ });
 
-    await userEvent.selectOptions(screen.getByLabelText('Category'), 'CYCLES');
+    await userEvent.click(screen.getByRole('button', { name: 'Cycles' }));
 
     expect(screen.getByTestId('address')).toHaveTextContent('?category=CYCLES');
   });
@@ -96,7 +98,7 @@ describe('BrowsePage', () => {
     await userEvent.type(screen.getByLabelText('Minimum price'), '100');
     await userEvent.type(screen.getByLabelText('Maximum price'), '500');
     expect(screen.getByTestId('address')).toHaveTextContent(/^$/);   // nothing yet
-    await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Go' }));
 
     expect(screen.getByTestId('address')).toHaveTextContent('minPrice=100&maxPrice=500');
   });
@@ -129,7 +131,7 @@ describe('BrowsePage', () => {
     renderBrowse();
 
     const row = await screen.findByRole('region', { name: 'Great deals right now' });
-    expect(within(row).getByRole('link', { name: /Cheap cycle/ })).toHaveTextContent('Great deal · 25% below');
+    expect(within(row).getByRole('link', { name: /Cheap cycle/ })).toHaveTextContent('-25%Great deal');
   });
 
   it('leaves the front page extras out once something is searched', async () => {
@@ -160,5 +162,35 @@ describe('BrowsePage', () => {
     expect(await screen.findByRole('link', { name: /Physics book/ })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Great deals right now' })).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('shows a card per category on the front page, with its newest listings', async () => {
+    vi.mocked(browseApi.fetchCategoryPreview).mockImplementation(async (category) =>
+      category === 'CYCLES' ? page([listingCard({ id: 'c1', title: 'Hero Sprint cycle' })]) : page([]),
+    );
+
+    renderBrowse();
+
+    const card = await screen.findByRole('region', { name: 'Cycles' });
+    expect(await within(card).findByRole('link', { name: /Hero Sprint cycle/ })).toHaveAttribute('href', '/listings/c1');
+    expect(within(card).getByRole('link', { name: 'See more' })).toHaveAttribute('href', '/?category=CYCLES');
+    expect(screen.queryByRole('region', { name: 'Books' })).not.toBeInTheDocument();   // empty categories are left out
+  });
+
+  it('filters by a price range with one click', async () => {
+    renderBrowse();
+    await screen.findByRole('link', { name: /Physics book/ });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Under ₹500' }));
+
+    expect(screen.getByTestId('address')).toHaveTextContent('?maxPrice=500');
+  });
+
+  it('says how many results a search found', async () => {
+    vi.mocked(browseApi.searchListings).mockResolvedValue(page([listingCard()], { totalItems: 31, totalPages: 2 }));
+
+    renderBrowse('/?q=book');
+
+    expect(await screen.findByText(/1-1 of 31 results for/)).toHaveTextContent('1-1 of 31 results for “book”');
   });
 });

@@ -2,12 +2,11 @@
 .chats {
   display: grid;
   grid-template-columns: 340px minmax(0, 1fr);
-  height: calc(100vh - var(--header-h) - var(--strip-h) - 3.2rem);
+  height: calc(100vh - var(--header-h) - var(--strip-h) - 2.5rem);
   min-height: 460px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-l);
-  background: var(--surface);
-  box-shadow: var(--shadow-s);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
   overflow: hidden;
 }
 
@@ -15,22 +14,22 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  border-right: 1px solid var(--line);
+  border-right: 1px solid var(--color-border);
 }
 
 .chats-side-head {
-  padding: 1.1rem 1.2rem 0.9rem;
-  border-bottom: 1px solid var(--line);
+  padding: 1rem 1.1rem 0.8rem;
+  border-bottom: 1px solid var(--color-border);
 }
 
 .chats-side-head h1 {
-  font-size: 1.2rem;
+  font-size: 1.3rem;
 }
 
 .chat-list {
   flex: 1;
   margin: 0;
-  padding: 0.4rem;
+  padding: 0;
   list-style: none;
   overflow-y: auto;
 }
@@ -38,19 +37,21 @@
 .chat-list a {
   display: flex;
   align-items: center;
-  gap: 0.8rem;
-  padding: 0.7rem 0.75rem;
-  border-radius: var(--radius);
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--color-border);
+  border-left: 3px solid transparent;
   color: inherit;
   text-decoration: none;
 }
 
 .chat-list a:hover {
-  background: var(--surface-2);
+  background: var(--color-surface-muted);
 }
 
 .chat-list a.active {
-  background: var(--warn-bg);
+  border-left-color: var(--color-focus);
+  background: var(--color-selected);
 }
 
 .chat-list-body {
@@ -75,13 +76,13 @@
 
 .chat-list-top time {
   flex: none;
-  color: var(--muted);
+  color: var(--color-text-muted);
   font-size: 0.75rem;
 }
 
 .chat-list-item {
   overflow: hidden;
-  color: var(--muted);
+  color: var(--color-link);
   font-size: 0.8rem;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -93,8 +94,8 @@
 
 .chat-preview {
   overflow: hidden;
-  color: var(--ink-2);
-  font-size: 0.86rem;
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -105,8 +106,8 @@
 }
 
 .chat-list-thumb .avatar {
-  width: 2.9rem;
-  height: 2.9rem;
+  width: 2.8rem;
+  height: 2.8rem;
 }
 
 .chat-list-thumb img {
@@ -115,8 +116,9 @@
   bottom: -0.35rem;
   width: 1.5rem;
   height: 1.5rem;
-  border: 2px solid var(--surface);
+  border: 2px solid var(--color-surface);
   border-radius: 50%;
+  background: var(--color-surface);
   object-fit: cover;
 }
 
@@ -125,7 +127,7 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  background: var(--surface-2);
+  background: var(--color-page);
 }
 
 .chat-placeholder {
@@ -134,13 +136,13 @@
   place-content: center;
   gap: 0.5rem;
   padding: 2rem;
-  color: var(--muted);
+  color: var(--color-text-muted);
   text-align: center;
 }
 
 .chat-placeholder .icon {
   margin: 0 auto;
-  color: var(--line-strong);
+  color: var(--color-border-strong);
 }
 
 .chat-page {
@@ -153,10 +155,10 @@
 .chat-header {
   display: flex;
   align-items: center;
-  gap: 0.9rem;
-  padding: 0.8rem 1.1rem;
-  border-bottom: 1px solid var(--line);
-  background: var(--surface);
+  gap: 0.8rem;
+  padding: 0.7rem 1rem;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
 }
 
 .chat-header-person {
@@ -176,17 +178,17 @@
 .chat-listing {
   display: flex;
   align-items: center;
-  gap: 0.7rem;
-  max-width: 340px;
-  padding: 0.35rem 0.8rem 0.35rem 0.35rem;
-  border: 1px solid var(--line);
+  gap: 0.6rem;
+  max-width: 320px;
+  padding: 0.3rem 0.7rem 0.3rem 0.3rem;
+  border: 1px solid var(--color-border);
   border-radius: var(--radius);
   color: inherit;
-  text-decoration: none;
 }
 
 .chat-listing:hover {
-  border-color: var(--accent);
+  border-color: var(--color-border-strong);
+  text-decoration: none;
 }
 
 .chat-listing img,
@@ -195,8 +197,8 @@
   width: 2.6rem;
   height: 2.6rem;
   border-radius: var(--radius-s);
-  background: var(--surface-2);
-  object-fit: cover;
+  background: var(--color-surface-muted);
+  object-fit: contain;
 }
 
 .chat-listing span {
@@ -208,13 +210,11 @@
 
 .chat-listing strong {
   overflow: hidden;
+  color: var(--color-link);
   font-size: 0.85rem;
+  font-weight: 400;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.chat-listing .price {
-  font-size: 0.85rem;
 }
 
 .chat-notice {
@@ -226,7 +226,7 @@
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  padding: 1.1rem 1.25rem;
+  padding: 1rem 1.25rem;
   overflow-y: auto;
 }
 
@@ -248,37 +248,36 @@
   align-self: center;
   margin: 0.9rem 0 0.5rem;
   padding: 0.15rem 0.8rem;
-  border-radius: 999px;
-  background: var(--line);
-  color: var(--muted);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
   font-size: 0.75rem;
-  font-weight: 600;
+  box-shadow: var(--shadow-s);
 }
 
 .message {
   display: flex;
   flex-direction: column;
+  align-self: flex-start;
   max-width: min(520px, 78%);
   padding: 0.5rem 0.8rem 0.35rem;
-  border-radius: 16px;
-  background: var(--surface);
+  border-radius: var(--radius-l);
+  border-bottom-left-radius: var(--radius-s);
+  background: var(--color-bubble-theirs);
   box-shadow: var(--shadow-s);
-  align-self: flex-start;
-  border-bottom-left-radius: 4px;
 }
 
 .message p {
-  line-height: 1.45;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
 
 .message.mine {
   align-self: flex-end;
-  background: var(--bubble-mine);
-  color: #fff;
-  border-bottom-left-radius: 16px;
-  border-bottom-right-radius: 4px;
+  border-bottom-left-radius: var(--radius-l);
+  border-bottom-right-radius: var(--radius-s);
+  background: var(--color-bubble-mine);
+  color: var(--color-bubble-mine-text);
 }
 
 .message.grouped {
@@ -288,12 +287,12 @@
 .message-meta {
   align-self: flex-end;
   margin-top: 0.1rem;
-  color: var(--muted);
+  color: var(--color-text-muted);
   font-size: 0.68rem;
 }
 
 .message.mine .message-meta {
-  color: rgb(255 255 255 / 65%);
+  color: var(--color-bubble-mine-meta);
 }
 
 .message.sending {
@@ -301,13 +300,13 @@
 }
 
 .message.failed {
-  background: var(--danger-bg);
-  color: var(--danger);
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
 }
 
 .message.failed .message-meta,
 .message.failed .btn-link {
-  color: var(--danger);
+  color: var(--color-danger);
 }
 
 .quick-replies {
@@ -319,35 +318,35 @@
 
 .quick-replies button {
   padding: 0.35rem 0.85rem;
-  border: 1px solid var(--line-strong);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--ink-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-s);
   font: inherit;
   font-size: 0.85rem;
-  font-weight: 600;
   cursor: pointer;
 }
 
 .quick-replies button:hover {
-  border-color: var(--accent);
-  background: var(--warn-bg);
+  background: var(--color-button-plain-hover);
+  border-color: var(--color-border-strong);
 }
 
 .composer {
   display: flex;
   align-items: flex-end;
   gap: 0.6rem;
-  padding: 0.8rem 1rem;
-  border-top: 1px solid var(--line);
-  background: var(--surface);
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
 }
 
 .composer textarea {
   flex: 1;
   max-height: 140px;
-  padding: 0.65rem 1rem;
-  border-radius: 20px;
+  padding: 0.6rem 0.9rem;
+  border-radius: var(--radius-l);
   resize: none;
 }
 
@@ -359,23 +358,24 @@
   display: grid;
   flex: none;
   place-items: center;
-  width: 2.7rem;
-  height: 2.7rem;
+  width: 2.6rem;
+  height: 2.6rem;
   padding: 0;
-  border: 0;
+  border: 1px solid var(--color-button-primary-border);
   border-radius: 50%;
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--color-button-primary);
+  color: var(--color-button-text);
   cursor: pointer;
 }
 
 .send-button:hover:not(:disabled) {
-  background: var(--accent-strong);
+  background: var(--color-button-primary-hover);
 }
 
 .send-button:disabled {
-  background: var(--line);
-  color: var(--muted);
+  border-color: var(--color-border);
+  background: var(--color-surface-muted);
+  color: var(--color-text-muted);
   cursor: not-allowed;
 }
 

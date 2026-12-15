@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Avatar } from '../../shared/components/Avatar';
+import { Price } from '../../shared/components/Price';
 import { StatusBadge } from '../../shared/components/StatusBadge';
 import { categoryLabel, conditionLabel } from '../../shared/constants';
-import { formatPrice } from '../../shared/format';
 import type { ListingCard } from '../../shared/types';
-import { DealBadge } from './DealMeter';
+import { DealBadge, TypicalPrice } from './DealMeter';
 
 interface ListingCardItemProps {
   listing: ListingCard;
@@ -25,14 +25,13 @@ export function ListingCardItem({ listing, actions }: ListingCardItemProps) {
           ) : (
             <span className="no-photo">No photo</span>
           )}
-          <div className="listing-card-flags">
-            <DealBadge price={listing.price} deal={listing.deal} />
-          </div>
           {unavailable && <span className="sold-ribbon">{listing.status === 'SOLD' ? 'Sold' : 'Removed'}</span>}
         </div>
         <div className="listing-card-body">
           <h3>{listing.title}</h3>
-          <p className="price">{formatPrice(listing.price)}</p>
+          <DealBadge price={listing.price} deal={listing.deal} />
+          <Price amount={listing.price} />
+          <TypicalPrice deal={listing.deal} />
           <div className="listing-card-meta">
             <span className="pill">{conditionLabel(listing.condition)}</span>
             <span className="pill">{categoryLabel(listing.category)}</span>

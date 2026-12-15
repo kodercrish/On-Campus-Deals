@@ -7,13 +7,27 @@ export function percentFromFair(price: number, fairPrice: number): number {
   return Math.abs(Math.round((1 - price / fairPrice) * 100));
 }
 
-/** "Great deal" on a card. Only the good news is shown there. */
+/** "-25%  Great deal" on a card. Only the good news is shown there. */
 export function DealBadge({ price, deal }: { price: number; deal?: Deal | null }) {
   if (!deal || deal.rating !== 'GREAT') return null;
   return (
-    <span className="deal-badge">
-      <Icon name="trend" size={13} />
-      Great deal · {percentFromFair(price, deal.fairPrice)}% below
+    <span className="deal-line" aria-label={`Great deal, ${percentFromFair(price, deal.fairPrice)}% below what similar items sell for`}>
+      <span className="deal-badge" aria-hidden="true">
+        -{percentFromFair(price, deal.fairPrice)}%
+      </span>
+      <span className="deal-label" aria-hidden="true">
+        Great deal
+      </span>
+    </span>
+  );
+}
+
+/** "Typical price: ₹1,920" struck through, under the price of a great deal. */
+export function TypicalPrice({ deal }: { deal?: Deal | null }) {
+  if (!deal || deal.rating !== 'GREAT') return null;
+  return (
+    <span className="price-was">
+      Typical price:<s>{formatPrice(deal.fairPrice)}</s>
     </span>
   );
 }

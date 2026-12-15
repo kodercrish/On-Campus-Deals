@@ -55,7 +55,7 @@ describe('ListingDetailsPage', () => {
     renderDetails();
 
     expect(await screen.findByRole('heading', { name: 'Physics book' })).toBeInTheDocument();
-    expect(screen.getByText('₹450.00')).toBeInTheDocument();
+    expect(screen.getAllByLabelText('₹450').length).toBeGreaterThan(0);
     expect(screen.getByText('Second edition, no markings.')).toBeInTheDocument();
     expect(screen.getAllByText('Ben').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Books').length).toBeGreaterThan(0);

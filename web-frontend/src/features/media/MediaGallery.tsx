@@ -46,19 +46,18 @@ export function MediaGallery({ media, onDelete, busy }: MediaGalleryProps) {
 
   const current = media[Math.min(selected, media.length - 1)];
   return (
-    <div className="gallery-viewer">
-      <div className="gallery-main">
-        {current.type === 'IMAGE' ? (
-          <img src={current.url} alt="" />
-        ) : (
-          <video key={current.id} src={current.url} controls preload="metadata" />
-        )}
-      </div>
+    <div className={`gallery-viewer ${media.length > 1 ? '' : 'single'}`.trim()}>
       {media.length > 1 && (
         <ul className="gallery-thumbs" aria-label="Photos and video">
           {media.map((item, index) => (
             <li key={item.id}>
-              <button type="button" aria-label={`Show ${item.type === 'IMAGE' ? 'photo' : 'video'} ${index + 1}`} aria-current={index === selected} onClick={() => setSelected(index)}>
+              <button
+                type="button"
+                aria-label={`Show ${item.type === 'IMAGE' ? 'photo' : 'video'} ${index + 1}`}
+                aria-current={index === selected}
+                onClick={() => setSelected(index)}
+                onMouseEnter={() => setSelected(index)}
+              >
                 {item.type === 'IMAGE' ? (
                   <img src={item.url} alt="" loading="lazy" />
                 ) : (
@@ -74,6 +73,13 @@ export function MediaGallery({ media, onDelete, busy }: MediaGalleryProps) {
           ))}
         </ul>
       )}
+      <div className="gallery-main">
+        {current.type === 'IMAGE' ? (
+          <img src={current.url} alt="" />
+        ) : (
+          <video key={current.id} src={current.url} controls preload="metadata" />
+        )}
+      </div>
     </div>
   );
 }

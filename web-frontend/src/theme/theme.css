@@ -1,0 +1,100 @@
+/*
+ * The theme. Every colour, font, radius and shadow in the app comes from here: the other
+ * stylesheets and the components only use these variables. To restyle the app, change this file.
+ * (A test fails if a colour is written anywhere else.)
+ */
+:root {
+  /* ---- page and text ---- */
+  --color-page: #eaeded;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f7f8f8;
+  --color-text: #0f1111;
+  --color-text-soft: #333333;
+  --color-text-muted: #565959;
+  --color-border: #d5d9d9;
+  --color-border-strong: #888c8c;
+  --color-link: #007185;
+  --color-link-hover: #c7511f;
+  --color-focus: #e77600;
+  --color-overlay: rgb(15 17 17 / 55%);
+
+  /* ---- header ---- */
+  --color-header: #131921;
+  --color-header-2: #232f3e;            /* the category bar under the header */
+  --color-header-text: #ffffff;
+  --color-header-text-muted: #cccccc;
+  --color-header-hover: #ffffff;        /* outline around a header item on hover */
+  --color-search-button: #febd69;
+  --color-search-button-hover: #f3a847;
+  --color-search-select: #e6e6e6;
+  --color-logo-accent: #ff9900;
+  --color-header-3: #37475a;            /* "Back to top" above the footer */
+  --color-hero-top: #232f3e;
+  --color-hero-bottom: #37475a;
+  --color-hero-text: #ffffff;
+
+  /* ---- buttons ---- */
+  --color-button-primary: #ffd814;
+  --color-button-primary-hover: #f7ca00;
+  --color-button-primary-border: #fcd200;
+  --color-button-secondary: #ffa41c;
+  --color-button-secondary-hover: #fa8900;
+  --color-button-secondary-border: #ff8f00;
+  --color-button-text: #0f1111;
+  --color-button-plain: #ffffff;
+  --color-button-plain-hover: #f7fafa;
+
+  /* ---- states ---- */
+  --color-price: #0f1111;
+  --color-deal: #cc0c39;                /* "-27%" and the deal badge */
+  --color-deal-text: #ffffff;
+  --color-success: #007600;
+  --color-success-bg: #eaf6ea;
+  --color-warning: #8a5a00;
+  --color-warning-bg: #fff8e6;
+  --color-danger: #b12704;
+  --color-danger-bg: #fdf0ee;
+  --color-info-bg: #f0f9fa;
+  --color-selected: #fef8f2;            /* the open chat in the list */
+
+  /* ---- chat ---- */
+  --color-bubble-mine: #232f3e;
+  --color-bubble-mine-text: #ffffff;
+  --color-bubble-mine-meta: #c3c8cf;
+  --color-bubble-theirs: #ffffff;
+
+  /* ---- price meter, from a bargain to too dear ---- */
+  --color-meter-low: #067d62;
+  --color-meter-mid: #f0c14b;
+  --color-meter-high: #cc0c39;
+
+  /* ---- avatars: one is picked per name ---- */
+  --avatar-1: #3b6fd8;
+  --avatar-2: #d1603d;
+  --avatar-3: #2a9d8f;
+  --avatar-4: #8d5fd3;
+  --avatar-5: #c2437a;
+  --avatar-6: #4f8a3c;
+  --avatar-7: #b8791a;
+  --avatar-8: #2f7fa8;
+  --avatar-text: #ffffff;
+
+  /* ---- type ---- */
+  --font-body: 'Amazon Ember', Arial, 'Helvetica Neue', Helvetica, sans-serif;
+  --font-size: 14px;
+
+  /* ---- shapes ---- */
+  --radius-s: 4px;
+  --radius: 8px;
+  --radius-l: 12px;
+  --radius-pill: 100px;
+  --shadow-s: 0 1px 2px rgb(15 17 17 / 15%);
+  --shadow: 0 2px 5px rgb(15 17 17 / 15%);
+  --shadow-l: 0 6px 20px rgb(15 17 17 / 20%);
+  --shadow-focus: 0 0 0 3px rgb(200 240 255 / 90%), 0 0 0 1px var(--color-link);
+
+  /* ---- sizes ---- */
+  --header-h: 60px;
+  --strip-h: 39px;
+  --page-w: 1500px;
+}
