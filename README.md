@@ -103,6 +103,7 @@ docs/                 architecture and software design
 
 ## Documentation
 
+- `docs/report/DeploymentDestroyers.pdf`: the project report (pipeline, deployment, MLOps). Source in the same folder; build it with `pdflatex -output-directory=build DeploymentDestroyers.tex`.
 - `docs/architecture details/`: feature and module tables, plus `application architecture/application_architecture.pdf`.
 - `docs/software design/<application>/`: class diagrams, design patterns and flows, with a `README.md` per application:
   [api-gateway](docs/software%20design/api-gateway/README.md) ·
