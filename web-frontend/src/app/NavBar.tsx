@@ -56,7 +56,7 @@ export function NavBar() {
           )}
           <NavLink to="/my-listings" className="header-item">
             <small>Your</small>
-            <strong>My listings</strong>
+            <strong>My listings - after changes</strong>
           </NavLink>
           <NavLink to="/chats" className="header-item">
             <small>Messages</small>
